@@ -97,7 +97,9 @@ struct PhaseWidgetView: View {
     /// Always shows the countdown; it becomes a highlighted badge within 3 days of the period.
     @ViewBuilder
     private var smallPeriodLine: some View {
-        if let d = snap.daysUntilNext {
+        if let o = snap.overdueDays {
+            badge("Period \(days(o)) late", tint: periodColor)
+        } else if let d = snap.daysUntilNext {
             if snap.isPeriodSoon {
                 badge(periodLine(d), tint: periodColor)
             } else {
@@ -303,6 +305,20 @@ struct PhaseWidgetView: View {
                     }
                     .padding(.top, 8)
                 }
+                else if let o = snap.overdueDays {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("NEXT PERIOD")
+                            .font(.caption2.weight(.semibold))
+                            .tracking(0.8)
+                            .foregroundColor(DS.Color.secondaryText)
+                        Text("\(days(o)) late")
+                            .font(.system(.title3, design: .rounded).weight(.semibold))
+                            .foregroundColor(periodColor)
+                            .minimumScaleFactor(0.8)
+                            .lineLimit(1)
+                    }
+                    .padding(.top, 8)
+                }
                 Spacer(minLength: 0)
                 mediumFertileLine
                 phaseStrip(labels: false)
@@ -322,7 +338,8 @@ struct PhaseWidgetView: View {
             }
             HStack(spacing: 10) {
                 tile(title: "NEXT PERIOD",
-                     value: snap.daysUntilNext.map { $0 == 0 ? "Today" : "In \(days($0))" } ?? "Unknown",
+                     value: snap.daysUntilNext.map { $0 == 0 ? "Today" : "In \(days($0))" }
+                        ?? snap.overdueDays.map { "\(days($0)) late" } ?? "Unknown",
                      detail: snap.nextPeriodDate.map { $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) },
                      tint: periodColor)
                 if let next = snap.nextPhase, let d = snap.daysUntilNextPhase {

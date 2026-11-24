@@ -65,8 +65,10 @@ struct PhaseWidgetSnapshot: Equatable {
             .cycleStats(today: today)
         var until: Int?
         var overdue: Int?
+        var signedUntil: Int?
         if let next = stats.nextPeriodEstimate,
            let d = Calendar.current.dateComponents([.day], from: today.startOfDay, to: next.startOfDay).day {
+            signedUntil = d
             if d >= 0 { until = d } else { overdue = -d }
         }
 
@@ -85,8 +87,9 @@ struct PhaseWidgetSnapshot: Equatable {
             }
         }
 
+        // The expected length; on a late day (`overdue`) it stays the generated length, not the days so far.
         var length: Int?
-        if let day = stats.currentCycleDay, let until { length = until + day - 1 }
+        if let day = stats.currentCycleDay, let signedUntil { length = signedUntil + day - 1 }
 
         let fertile = FertileWindow.days(events: events, overrides: fertileOverrides)
         let cal = Calendar.current
@@ -109,7 +112,8 @@ struct PhaseWidgetSnapshot: Equatable {
                                    nextPhase: nextPhase, daysUntilNextPhase: untilPhase,
                                    cycleLength: length, nextPeriodDate: until == nil ? nil : stats.nextPeriodEstimate,
                                    isFertileToday: fertileToday, fertileEndsIn: endsIn, fertileStartsIn: startsIn,
-                                   cycleStartDate: stats.currentCycleDay == nil ? nil : events.map(\.date).min()?.startOfDay,
+                                   cycleStartDate: stats.currentCycleDay == nil ? nil
+                                       : events.filter { !$0.isLateCarrier }.map(\.date).min()?.startOfDay,
                                    averageCycleLength: stats.averageCycleLength,
                                    averagePeriodLength: stats.averagePeriodLength)
     }
@@ -144,18 +148,22 @@ struct PhaseWidgetSnapshot: Equatable {
 
     /// The seven days of the week that contains `today` (per the current calendar's first weekday), each with
     /// that day's phase. Only cycle events count: a menopause carrier never shows as a phase (Review Focus 2).
-    static func weekDays(events: [Event], today: Date) -> [WeekStripDay] {
-        let cal = Calendar.current
-        let todayStart = today.startOfDay
+    /// A late day (`Event.isLateDay`: after the last generated cycle day, through today, within the cap) shows
+    /// luteal whether or not a carrier holds tags on it, matching the snapshot's "Luteal · Day N".
+    /// The Today strip (`TodayWeekStrip.days`) builds on this, so the app and the widget agree.
+    static func weekDays(events: [Event], today: Date, calendar cal: Calendar = .current) -> [WeekStripDay] {
+        let todayStart = cal.startOfDay(for: today)
         let start = cal.dateInterval(of: .weekOfYear, for: todayStart)?.start ?? todayStart
         var phaseByDay: [Date: Event.EventType] = [:]
         for event in events where event.effectiveMode != .menopause {
-            let day = event.date.startOfDay
+            let day = cal.startOfDay(for: event.date)
             if phaseByDay[day] == nil { phaseByDay[day] = event.eventType }
         }
         return (0..<7).map { offset in
             let date = cal.date(byAdding: .day, value: offset, to: start) ?? start
-            return WeekStripDay(date: date, phase: phaseByDay[date], isToday: date == todayStart)
+            let phase = phaseByDay[date]
+                ?? (Event.isLateDay(date, events: events, today: todayStart, calendar: cal) ? .luteal : nil)
+            return WeekStripDay(date: date, phase: phase, isToday: date == todayStart)
         }
     }
 }

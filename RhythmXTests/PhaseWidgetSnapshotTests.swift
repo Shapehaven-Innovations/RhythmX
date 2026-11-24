@@ -33,7 +33,51 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
         let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(40))
         XCTAssertNil(s.daysUntilNext)
         XCTAssertEqual(s.overdueDays, 12)   // next = day(28)
+        XCTAssertTrue(s.isActive, "a late period keeps the cycle active, in the luteal phase")
+        XCTAssertEqual(s.phase, .luteal)
+    }
+
+    func testLateDayIsActiveLutealAndLate() {
+        var events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
+        events.append(Event(eventType: .luteal, date: day(29), note: Event.lateDayNote, tags: "Symptom:Cramps", mode: .cycle))
+        let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(30))
+        XCTAssertTrue(s.isActive)
+        XCTAssertEqual(s.cycleDay, 31)
+        XCTAssertEqual(s.phase, .luteal)
+        XCTAssertEqual(s.overdueDays, 2)
+        XCTAssertNil(s.daysUntilNext)
+        XCTAssertNil(s.nextPeriodDate)
+        XCTAssertNil(s.nextPhase)
+        XCTAssertNil(s.daysUntilNextPhase)
+        XCTAssertEqual(s.cycleLength, 28, "the expected length, not stretched by late days")
+        XCTAssertEqual(s.cycleStartDate, anchor.startOfDay)
+    }
+
+    func testLateDayBeyondCapIsInactive() {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
+        let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(28 + Event.maxLateDays))
         XCTAssertFalse(s.isActive)
+        XCTAssertNil(s.phase)
+        XCTAssertNil(s.cycleStartDate)
+        XCTAssertEqual(s.overdueDays, Event.maxLateDays)
+    }
+
+    func testExpectedDayIsLutealPeriodToday() {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
+        let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(28))
+        XCTAssertEqual(s.cycleDay, 29)
+        XCTAssertEqual(s.phase, .luteal)
+        XCTAssertEqual(s.daysUntilNext, 0)
+        XCTAssertEqual(s.nextPhase, .menstrual)
+        XCTAssertEqual(s.daysUntilNextPhase, 0)
+    }
+
+    func testLateHeroSaysPeriodIsLate() {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
+        let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(30))
+        let hero = TodayHero.make(mode: .cycle, snapshot: s, today: day(30))
+        XCTAssertEqual(hero.eyebrow, "Luteal · Day 31")
+        XCTAssertEqual(hero.headline, "2 days late")
     }
 
     func testNotOverdueHasNoOverdueDays() {
@@ -42,11 +86,11 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(PhaseWidgetSnapshot.make(events: [], archived: [], today: anchor).overdueDays)
     }
 
-    func testDueTodayIsNotActiveWithZeroDays() {
+    func testDueTodayStaysActiveLutealWithZeroDays() {
         let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
         let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(28))
         XCTAssertEqual(s.daysUntilNext, 0)
-        XCTAssertFalse(s.isActive)
+        XCTAssertTrue(s.isActive, "the day after the generated cycle is a late luteal day")
     }
 
     func testLoadFromDefaultsAndCorruptData() {
@@ -117,7 +161,10 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(gap.nextPhase)
 
         let overdue = PhaseWidgetSnapshot.make(events: CycleGenerator.events(startDate: anchor, cycleLength: 28), archived: [], today: day(40))
-        XCTAssertNil(overdue.nextPhase); XCTAssertNil(overdue.cycleLength)
+        XCTAssertNil(overdue.nextPhase); XCTAssertEqual(overdue.cycleLength, 28, "late: the expected length")
+        let beyond = PhaseWidgetSnapshot.make(events: CycleGenerator.events(startDate: anchor, cycleLength: 28), archived: [],
+                                              today: day(28 + Event.maxLateDays))
+        XCTAssertNil(beyond.nextPhase); XCTAssertNil(beyond.cycleLength)
     }
 
     func testPeriodSoonThreshold() {
@@ -195,8 +242,8 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
     }
 
     func testNoCycleStartWhenInactive() {
-        let overdue = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(40))
-        XCTAssertNil(overdue.cycleStartDate)
+        let overdue = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(28 + Event.maxLateDays))
+        XCTAssertNil(overdue.cycleStartDate, "beyond the late-day cap")
         let empty = PhaseWidgetSnapshot.make(events: [], archived: [], today: anchor)
         XCTAssertNil(empty.cycleStartDate)
         XCTAssertNil(empty.averageCycleLength)

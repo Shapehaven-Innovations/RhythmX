@@ -70,6 +70,60 @@ final class WeekStripSnapshotTests: XCTestCase {
         XCTAssertTrue(days.filter { !$0.isToday }.allSatisfy { $0.date != today.startOfDay })
     }
 
+    // MARK: - Late period
+
+    /// Days after the last generated cycle day, up to today, are late luteal days whether or not a carrier exists.
+    func testLateDaysShowLutealWithoutCarrier() {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)   // day(0)...day(27)
+        let today = day(30)
+        let strip = PhaseWidgetSnapshot.weekDays(events: events, today: today)
+        for d in strip {
+            let offset = Calendar.current.dateComponents([.day], from: anchor.startOfDay, to: d.date).day!
+            if offset <= 27 {
+                XCTAssertEqual(d.phase, events.first { $0.date.startOfDay == d.date }?.eventType, "generated day \(offset)")
+            } else if offset <= 30 {
+                XCTAssertEqual(d.phase, .luteal, "late day \(offset) is luteal")
+            } else {
+                XCTAssertNil(d.phase, "future day \(offset) has no phase")
+            }
+        }
+        XCTAssertEqual(strip.first(where: \.isToday)?.phase, .luteal)
+    }
+
+    func testLateDaysShowLutealWithCarrierToo() {
+        var events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
+        events.append(Event(eventType: .luteal, date: day(29), note: Event.lateDayNote, tags: "Symptom:Cramps", mode: .cycle))
+        let strip = PhaseWidgetSnapshot.weekDays(events: events, today: day(30))
+        for offset in 28...30 {
+            XCTAssertEqual(strip.first { $0.date == day(offset).startOfDay }?.phase, .luteal, "late day \(offset)")
+        }
+    }
+
+    func testLateDaysBeyondCapHaveNoPhase() {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
+        let today = day(27 + Event.maxLateDays + 1)   // one day past the cap; earlier days of the week are still late
+        let strip = PhaseWidgetSnapshot.weekDays(events: events, today: today)
+        for d in strip {
+            let offset = Calendar.current.dateComponents([.day], from: anchor.startOfDay, to: d.date).day!
+            XCTAssertEqual(d.phase, offset <= 27 + Event.maxLateDays ? .luteal : nil, "day \(offset)")
+        }
+    }
+
+    /// The strip's today agrees with the hero and the phase widget.
+    func testStripTodayMatchesSnapshotOnLateDay() {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
+        let today = day(31)
+        let snap = PhaseWidgetSnapshot.make(events: events, archived: [], today: today)
+        XCTAssertEqual(snap.phase, .luteal)
+        XCTAssertEqual(PhaseWidgetSnapshot.weekDays(events: events, today: today).first(where: \.isToday)?.phase, snap.phase)
+        let app = TodayWeekStrip.days(events: events, today: today, mode: .cycle, nextPeriod: snap.nextPeriodDate,
+                                      periodLength: snap.averagePeriodLength ?? 5)
+        XCTAssertEqual(app.first(where: \.isToday)?.phase, snap.phase)
+        XCTAssertEqual(app.map(\.phase), PhaseWidgetSnapshot.weekDays(events: events, today: today).map(\.phase),
+                       "app and widget strips agree")
+        XCTAssertFalse(app.contains(where: \.isPredictedPeriod), "an overdue period is not drawn as predicted")
+    }
+
     // MARK: - Plus gate (Review Focus 5)
 
     func testLapsedEntitlementSelectsLockedState() {

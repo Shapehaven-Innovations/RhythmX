@@ -53,6 +53,38 @@ final class TodayHomeTests: XCTestCase {
         XCTAssertEqual(days.map(\.isPredictedPeriod), [false, false, false, false, false, true, true])
     }
 
+    /// Late period: the days after the last generated cycle day, through today, are luteal (with or without a
+    /// carrier), and an overdue prediction draws no dashed days, past or future.
+    func testWeekStripShowsLateDaysAsLutealAndNoOverduePrediction() {
+        let today = date(2026, 10, 21)   // Wednesday; the week is Sun 18 to Sat 24
+        let generated = Event(eventType: .luteal, date: date(2026, 10, 18), note: "")   // last generated day
+        for mode in [TrackingMode.cycle, .planning] {
+            for events in [[generated],
+                           [generated, Event(eventType: .luteal, date: date(2026, 10, 20), note: Event.lateDayNote,
+                                             tags: "Symptom:Cramps", mode: mode)]] {
+                let days = TodayWeekStrip.days(events: events, today: today, mode: mode, nextPeriod: date(2026, 10, 19),
+                                               periodLength: 5, calendar: calendar)
+                XCTAssertEqual(days.map(\.phase), [.luteal, .luteal, .luteal, .luteal, nil, nil, nil],
+                               "late days through today are luteal (\(mode), \(events.count) events)")
+                XCTAssertEqual(days.map(\.isPredictedPeriod), Array(repeating: false, count: 7),
+                               "an overdue period is not drawn dashed (\(mode))")
+            }
+        }
+    }
+
+    func testWeekStripNeverPredictsThePast() {
+        let today = date(2026, 10, 21)
+        // No cycle data at all, so no late days: a stale estimate that began in the past draws nothing.
+        let stale = TodayWeekStrip.days(events: [], today: today, mode: .cycle, nextPeriod: date(2026, 10, 19),
+                                        periodLength: 5, calendar: calendar)
+        XCTAssertTrue(stale.allSatisfy { !$0.isPredictedPeriod && $0.phase == nil })
+
+        // A future estimate keeps its dashed days.
+        let future = TodayWeekStrip.days(events: [], today: today, mode: .cycle, nextPeriod: date(2026, 10, 23),
+                                         periodLength: 5, calendar: calendar)
+        XCTAssertEqual(future.map(\.isPredictedPeriod), [false, false, false, false, false, true, true])
+    }
+
     func testWeekStripNeverShowsMenopauseAsPhaseOrPrediction() {
         let today = date(2026, 10, 20)
         let events = [

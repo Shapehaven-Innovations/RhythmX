@@ -149,12 +149,13 @@ struct TagFormView: View {
 
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    /// Phase of the cycle event on the chosen day. Menopause carrier events have no phase.
+    /// Phase of the cycle event on the chosen day, luteal on a late day. Menopause carrier events have no phase.
     private var currentPhaseType: Event.EventType? {
-        myEvents.cycleEvents.first { $0.date.startOfDay == tagDate.startOfDay }?.eventType
+        TagFormLogic.phase(on: tagDate, events: myEvents.events)
     }
 
-    /// Cycle and Planning tags need a cycle day to hold them (`EventStore.eventForLogging`); Menopause makes one.
+    /// Cycle and Planning tags need a cycle day (or a late day) to hold them (`EventStore.eventForLogging`);
+    /// Menopause makes one.
     private var dayCanHoldTags: Bool { TagFormLogic.canHoldTags(on: tagDate, mode: mode, events: myEvents.events) }
 
     private var dayEvents: [Event] { myEvents.events.filter { $0.date.startOfDay == tagDate.startOfDay } }

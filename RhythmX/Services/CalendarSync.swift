@@ -176,7 +176,8 @@ enum CalendarSyncPlanner {
     /// The next period estimate the Calendar tab shows: the current cycle's start plus its span when there is a
     /// current cycle, else `CyclePredictionService` over the archives.
     static func predictedPeriod(events: [Event], archivedBlocks: [ArchivedDataBlock], calendar: Calendar) -> Date? {
-        let dates = events.map { calendar.startOfDay(for: $0.date) }
+        // Late-day carriers never stretch the current cycle (`InsightsViewModel.cycleStats`).
+        let dates = events.filter { !$0.isLateCarrier }.map { calendar.startOfDay(for: $0.date) }
         if let first = dates.min(), let last = dates.max() {
             let span = (calendar.dateComponents([.day], from: first, to: last).day ?? 0) + 1
             return calendar.date(byAdding: .day, value: span, to: first)

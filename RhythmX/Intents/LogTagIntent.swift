@@ -3,7 +3,8 @@
 //  Quick Log: the interactive widget's chips run this App Intent, which appends one tag to today's event in
 //  the shared store. Compiled into the app and the widget extension. Every write goes through the pure
 //  `QuickLogWriter`, which applies the same rules as `EventStore.logTag` (Task 7): one-per-day tags are never
-//  doubled, repeatable tags ("Hot Flashes") count each time, and only Menopause creates a carrier event.
+//  doubled, repeatable tags ("Hot Flashes") count each time, and only Menopause (any day) or a late period
+//  (a luteal late-day carrier) creates a carrier event.
 //  The mode comes from the shared store, never from the intent: a widget still showing the previous mode's
 //  chips (its timeline has not reloaded yet) writes nothing.
 
@@ -61,7 +62,8 @@ enum QuickLogWriter {
     /// Appends "Category:Value" to the one event a tag logged on `date` attaches to in `mode`:
     /// Menopause uses that day's menopause event, or creates and appends a carrier (`.follicular`, mode
     /// `.menopause`, empty note); Cycle and Planning use a same-mode event first, then any other non-menopause
-    /// event, and change nothing when the day has none. A one-per-day tag already on any event that day is
+    /// event, then on a late day (`Event.isLateDay`) a new luteal carrier, and change nothing otherwise.
+    /// A one-per-day tag already on any event that day is
     /// refused; a repeatable tag is appended again. Returns whether `events` changed.
     @discardableResult
     static func append(category: TagCategory, value: String, to events: inout [Event], on date: Date, mode: TrackingMode) -> Bool {
@@ -84,6 +86,10 @@ enum QuickLogWriter {
             index = own
         } else if let other = sameDay.first(where: { events[$0].effectiveMode != .menopause }) {
             index = other
+        } else if Event.isLateDay(date, events: events, today: date) {
+            // The period is late: the day gets a luteal carrier, as `EventStore.eventForLogging` makes.
+            events.append(Event.lateCarrier(on: date, mode: mode))
+            index = events.count - 1
         } else {
             return false
         }

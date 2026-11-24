@@ -131,6 +131,69 @@ final class Phase2FixTests: XCTestCase {
         XCTAssertEqual(events.events.first { $0.id == "m" }?.tags, "Menopause:Brain Fog", "the carrier is untouched")
     }
 
+    // MARK: - Late period: late days take tags on a luteal carrier
+
+    func testLateDayLogTagCreatesOneLutealCarrier() {
+        // Generated days run day(-40) to day(-13); day(-10) is cycle day 31, after the cycle end.
+        load(cycleEvents)
+        let before = InsightsViewModel(events: events.cycleEvents, archivedBlocks: [], appSettings: AppSettings())
+            .cycleStats(today: day(-10)).nextPeriodEstimate
+
+        XCTAssertTrue(events.logTag("Symptom:Cramps", on: day(-10), mode: .cycle))
+        XCTAssertTrue(events.logTag("Planning:Intercourse", on: day(-10), mode: .planning), "planning shares the carrier")
+
+        let carriers = events.events.filter(\.isLateCarrier)
+        XCTAssertEqual(carriers.count, 1)
+        XCTAssertEqual(carriers.first?.eventType, .luteal)
+        XCTAssertEqual(carriers.first?.mode, .cycle)
+        XCTAssertEqual(carriers.first?.tags, "Symptom:Cramps, Planning:Intercourse")
+        XCTAssertEqual(carriers.first?.date.startOfDay, day(-10).startOfDay)
+
+        let stats = InsightsViewModel(events: events.cycleEvents, archivedBlocks: [], appSettings: AppSettings())
+            .cycleStats(today: day(-10))
+        XCTAssertEqual(stats.nextPeriodEstimate, before, "a late carrier never moves the next-period estimate")
+        XCTAssertEqual(stats.nextPeriodEstimate, day(-12))
+        XCTAssertEqual(stats.currentCycleDay, 31)
+        XCTAssertEqual(stats.currentPhase, .luteal)
+        XCTAssertEqual(stats.averageCycleLength, 28)
+
+        XCTAssertTrue(events.logTag("Mood:Calm", on: day(-9), mode: .cycle), "the next late day still has a carrier")
+        XCTAssertEqual(events.events.filter(\.isLateCarrier).count, 2)
+    }
+
+    func testLateDayCarrierRules() {
+        XCTAssertNil(events.eventForLogging(on: day(0), mode: .cycle), "no cycle, no carrier")
+        load(cycleEvents)
+        XCTAssertNil(events.eventForLogging(on: day(-41), mode: .cycle), "before the cycle starts")
+        XCTAssertNil(events.eventForLogging(on: day(-13 + Event.maxLateDays + 1), mode: .cycle, today: day(100)),
+                     "beyond the late-day cap")
+        XCTAssertNil(events.eventForLogging(on: day(-5), mode: .cycle, today: day(-6)), "a late day in the future")
+        XCTAssertEqual(events.events.count, 28, "refusals create nothing")
+        XCTAssertEqual(events.eventForLogging(on: day(-30), mode: .cycle)?.isLateCarrier, false,
+                       "a generated day uses its own event")
+        XCTAssertEqual(events.eventForLogging(on: day(-13 + Event.maxLateDays), mode: .cycle, today: day(100))?.isLateCarrier, true)
+    }
+
+    func testQuickLogWriterUsesALateCarrierToo() {
+        var list = cycleEvents
+        XCTAssertTrue(QuickLogWriter.append(category: .symptom, value: "Cramps", to: &list, on: day(-10), mode: .cycle))
+        XCTAssertEqual(list.filter(\.isLateCarrier).count, 1)
+        XCTAssertTrue(QuickLogWriter.append(category: .mood, value: "Happy", to: &list, on: day(-10), mode: .cycle))
+        XCTAssertEqual(list.filter(\.isLateCarrier).count, 1)
+        XCTAssertEqual(list.first(where: \.isLateCarrier)?.tags, "Symptom:Cramps, Mood:Happy")
+        var empty: [Event] = []
+        XCTAssertFalse(QuickLogWriter.append(category: .symptom, value: "Cramps", to: &empty, on: day(0), mode: .cycle))
+    }
+
+    func testLateFactsHaveACycleDay() {
+        load(cycleEvents)
+        events.logTag("Symptom:Cramps", on: day(-10), mode: .cycle)
+        let facts = InsightFacts.make(events: events.events, archivedBlocks: [], mode: .cycle, today: day(-10))
+        XCTAssertEqual(facts.cycleDay, 31)
+        XCTAssertEqual(facts.phase, .luteal)
+        XCTAssertEqual(facts.periodLateDays, 2)
+    }
+
     func testLogTagAppendsToExactlyOneEvent() {
         events.add(Event(id: "a", eventType: .luteal, date: day(0), note: ""))
         events.add(Event(id: "b", eventType: .luteal, date: day(0).addingTimeInterval(3_600), note: ""))

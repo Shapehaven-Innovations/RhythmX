@@ -176,7 +176,7 @@ final class TagSheetLogicTests: XCTestCase {
         let events = CycleGenerator.events(startDate: day(-25), cycleLength: 28)
         XCTAssertEqual(TagFormLogic.cycleDay(on: now, events: events), 26)
         XCTAssertEqual(TagFormLogic.cycleDay(on: day(-25), events: events), 1)
-        XCTAssertNil(TagFormLogic.cycleDay(on: day(10), events: events))
+        XCTAssertNil(TagFormLogic.cycleDay(on: day(70), events: events, today: day(70)), "beyond the late-day cap")
         let menopause = [Event(eventType: .follicular, date: now, note: "", mode: .menopause)]
         XCTAssertNil(TagFormLogic.cycleDay(on: now, events: menopause))
     }
@@ -195,10 +195,25 @@ final class TagSheetLogicTests: XCTestCase {
     func testOnlyMenopauseOrACycleDayCanHoldTags() {
         let events = CycleGenerator.events(startDate: day(-5), cycleLength: 28)
         XCTAssertTrue(TagFormLogic.canHoldTags(on: now, mode: .cycle, events: events))
-        XCTAssertFalse(TagFormLogic.canHoldTags(on: day(40), mode: .planning, events: events))
+        XCTAssertFalse(TagFormLogic.canHoldTags(on: day(90), mode: .planning, events: events, today: day(90)),
+                       "beyond the late-day cap there is no cycle day")
         XCTAssertTrue(TagFormLogic.canHoldTags(on: day(40), mode: .menopause, events: events))
         let carrier = [Event(eventType: .follicular, date: now, note: "", mode: .menopause)]
         XCTAssertFalse(TagFormLogic.canHoldTags(on: now, mode: .cycle, events: carrier))
+    }
+
+    func testALateDayCanHoldTagsAndIsLuteal() {
+        // Generated days run day(-5) to day(22); day(25) is late.
+        let events = CycleGenerator.events(startDate: day(-5), cycleLength: 28)
+        XCTAssertTrue(TagFormLogic.canHoldTags(on: day(25), mode: .cycle, events: events, today: day(25)))
+        XCTAssertTrue(TagFormLogic.canHoldTags(on: day(25), mode: .planning, events: events, today: day(30)))
+        XCTAssertFalse(TagFormLogic.canHoldTags(on: day(25), mode: .cycle, events: events, today: day(24)),
+                       "a late day in the future cannot be tagged yet")
+        XCTAssertFalse(TagFormLogic.canHoldTags(on: day(-6), mode: .cycle, events: events, today: day(25)))
+        XCTAssertEqual(TagFormLogic.cycleDay(on: day(25), events: events, today: day(25)), 31)
+        XCTAssertEqual(TagFormLogic.phase(on: day(25), events: events, today: day(25)), .luteal)
+        XCTAssertEqual(TagFormLogic.phase(on: day(-5), events: events, today: day(25)), .menstrual)
+        XCTAssertNil(TagFormLogic.phase(on: day(25), events: events, today: day(24)))
     }
 
     func testADuplicateBlocksTheSaveUnlessItChangesTheLevel() {

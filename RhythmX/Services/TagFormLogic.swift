@@ -566,11 +566,12 @@ extension TagFormLogic {
     // MARK: Header and day
 
     /// The cycle day of `date`: days since the period start on or before it, counted from 1. Nil when no cycle
-    /// event is on that day (Menopause carriers do not count).
-    static func cycleDay(on date: Date, events: [Event], calendar: Calendar = .current) -> Int? {
+    /// event is on that day (Menopause carriers do not count), unless it is a late day (`Event.isLateDay`).
+    static func cycleDay(on date: Date, events: [Event], today: Date = Date(), calendar: Calendar = .current) -> Int? {
         let cycle = events.filter { $0.effectiveMode != .menopause }
         let target = calendar.startOfDay(for: date)
-        guard cycle.contains(where: { calendar.isDate($0.date, inSameDayAs: target) }) else { return nil }
+        guard cycle.contains(where: { calendar.isDate($0.date, inSameDayAs: target) })
+            || Event.isLateDay(target, events: events, today: today, calendar: calendar) else { return nil }
         let menstrualDays = Set(cycle.filter { $0.eventType == .menstrual }.map { calendar.startOfDay(for: $0.date) })
         let starts = menstrualDays.filter { day in
             guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { return true }
@@ -596,11 +597,22 @@ extension TagFormLogic {
         return parts.joined(separator: " \u{00B7} ")
     }
 
-    /// Cycle and Planning tags need a cycle day to hold them (`EventStore.eventForLogging`); Menopause makes one.
-    static func canHoldTags(on date: Date, mode: TrackingMode, events: [Event], calendar: Calendar = .current) -> Bool {
-        mode == .menopause || events.contains {
-            calendar.isDate($0.date, inSameDayAs: date) && $0.effectiveMode != .menopause
+    /// Cycle and Planning tags need a cycle day to hold them (`EventStore.eventForLogging`), or a late day,
+    /// which gets a luteal carrier; Menopause makes one.
+    static func canHoldTags(on date: Date, mode: TrackingMode, events: [Event], today: Date = Date(),
+                            calendar: Calendar = .current) -> Bool {
+        mode == .menopause
+            || events.contains { calendar.isDate($0.date, inSameDayAs: date) && $0.effectiveMode != .menopause }
+            || Event.isLateDay(date, events: events, today: today, calendar: calendar)
+    }
+
+    /// The cycle phase of `date`: that day's cycle event, or luteal on a late day with no event yet.
+    /// Menopause carriers have no phase.
+    static func phase(on date: Date, events: [Event], today: Date = Date(), calendar: Calendar = .current) -> Event.EventType? {
+        if let event = events.first(where: { calendar.isDate($0.date, inSameDayAs: date) && $0.effectiveMode != .menopause }) {
+            return event.eventType
         }
+        return Event.isLateDay(date, events: events, today: today, calendar: calendar) ? .luteal : nil
     }
 
     /// Picks that would stop the save with the duplicate alert: a one-per-day tag already on the day, unless it

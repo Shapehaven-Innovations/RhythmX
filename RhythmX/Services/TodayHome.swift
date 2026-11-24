@@ -67,41 +67,35 @@ struct TodayStripDay: Equatable, Identifiable {
 }
 
 enum TodayWeekStrip {
-    /// The seven days of the week containing `today` (the calendar's first weekday first). Cycle phases come
-    /// from cycle events only; the estimated next period (`nextPeriod`, `periodLength` days) is marked on days
-    /// without a phase. In Menopause mode no phase or prediction is shown, only how much was logged.
+    /// The seven days of the week containing `today` (the calendar's first weekday first). Phases come from
+    /// `PhaseWidgetSnapshot.weekDays`, shared with the Week Strip widget: cycle events only, and late days
+    /// luteal. The estimated next period (`nextPeriod`, `periodLength` days) is marked on days without a phase,
+    /// never before today; an estimate that started before today (an overdue period) marks nothing. In
+    /// Menopause mode no phase or prediction is shown, only how much was logged.
     static func days(events: [Event], today: Date, mode: TrackingMode, nextPeriod: Date?, periodLength: Int,
                      calendar: Calendar = .current) -> [TodayStripDay] {
         let todayStart = calendar.startOfDay(for: today)
-        let start = calendar.dateInterval(of: .weekOfYear, for: todayStart)?.start ?? todayStart
         let isMenopause = mode == .menopause
 
-        var phaseByDay: [Date: Event.EventType] = [:]
         var countByDay: [Date: Int] = [:]
-        for event in events {
-            let day = calendar.startOfDay(for: event.date)
-            if event.effectiveMode == .menopause {
-                countByDay[day, default: 0] += TagParser.split(event.tags).count
-            } else if phaseByDay[day] == nil {
-                phaseByDay[day] = event.eventType
-            }
+        for event in events where event.effectiveMode == .menopause {
+            countByDay[calendar.startOfDay(for: event.date), default: 0] += TagParser.split(event.tags).count
         }
 
         var predicted = Set<Date>()
-        if !isMenopause, let nextPeriod {
+        if !isMenopause, let nextPeriod, calendar.startOfDay(for: nextPeriod) >= todayStart {
             let first = calendar.startOfDay(for: nextPeriod)
             for offset in 0..<max(periodLength, 1) {
                 if let d = calendar.date(byAdding: .day, value: offset, to: first) { predicted.insert(d) }
             }
         }
 
-        return (0..<7).map { offset in
-            let date = calendar.date(byAdding: .day, value: offset, to: start) ?? start
-            let phase = isMenopause ? nil : phaseByDay[date]
-            return TodayStripDay(date: date, phase: phase,
-                                 isPredictedPeriod: phase == nil && predicted.contains(date),
-                                 isToday: date == todayStart,
-                                 menopauseCount: isMenopause ? (countByDay[date] ?? 0) : 0)
+        return PhaseWidgetSnapshot.weekDays(events: events, today: todayStart, calendar: calendar).map { day in
+            let phase = isMenopause ? nil : day.phase
+            return TodayStripDay(date: day.date, phase: phase,
+                                 isPredictedPeriod: phase == nil && day.date >= todayStart && predicted.contains(day.date),
+                                 isToday: day.isToday,
+                                 menopauseCount: isMenopause ? (countByDay[day.date] ?? 0) : 0)
         }
     }
 }

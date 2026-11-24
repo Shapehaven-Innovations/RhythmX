@@ -65,7 +65,7 @@ final class LogTagIntentTests: XCTestCase {
     }
 
     func testNoEventForTodayInCycleModeIsNoOp() {
-        var events = [Event(id: "y", eventType: .luteal, date: day(4), note: "")]   // yesterday only
+        var events = [Event(id: "y", eventType: .menstrual, date: day(6), note: "")]   // the cycle starts tomorrow
         XCTAssertFalse(QuickLogWriter.append(category: .symptom, value: "Cramps", to: &events, on: day(5), mode: .cycle))
         XCTAssertFalse(QuickLogWriter.append(category: .planning, value: "Intercourse", to: &events, on: day(5), mode: .planning))
         XCTAssertEqual(events.count, 1)
@@ -125,7 +125,7 @@ final class LogTagIntentTests: XCTestCase {
         XCTAssertEqual(stored.map(\.id), ["x"])
 
         XCTAssertFalse(QuickLogWriter.log(category: .symptom, value: "Cramps", defaults: defaults, now: day(5)), "duplicate: nothing written")
-        XCTAssertFalse(QuickLogWriter.log(category: .symptom, value: "Cramps", defaults: defaults, now: day(9)), "no event today")
+        XCTAssertFalse(QuickLogWriter.log(category: .symptom, value: "Cramps", defaults: defaults, now: day(4)), "no event today (before the cycle starts, so not a late day either)")
 
         // The mode comes from the shared store.
         defaults.set(TrackingMode.menopause.rawValue, forKey: "trackingMode")

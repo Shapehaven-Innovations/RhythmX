@@ -191,10 +191,12 @@ class EventStore: ObservableObject {
     /// The one event a tag logged on `date` attaches to, always of the same kind as `mode`.
     /// Menopause uses that day's menopause event and, with none, creates and stores a carrier event,
     /// since it has no generated cycle days. Cycle and Planning share cycle events (one in the same
-    /// mode first, then any other non-menopause event) and return nil when the day has none, as they
-    /// always have. A menopause tag never lands on a cycle event; a cycle tag never lands on a carrier.
+    /// mode first, then any other non-menopause event). On a late day (`Event.isLateDay`: the period is late,
+    /// after the last generated day, within the cap and not after `today`) with no event, they create and store
+    /// a luteal late-day carrier (`Event.lateCarrier`); otherwise they return nil when the day has none.
+    /// A menopause tag never lands on a cycle event; a cycle tag never lands on a menopause carrier.
     @discardableResult
-    func eventForLogging(on date: Date, mode: TrackingMode) -> Event? {
+    func eventForLogging(on date: Date, mode: TrackingMode, today: Date = Date()) -> Event? {
         let sameDay = events.filter { $0.date.startOfDay == date.startOfDay }
         if mode == .menopause {
             if let existing = sameDay.first(where: { $0.effectiveMode == .menopause }) { return existing }
@@ -202,8 +204,14 @@ class EventStore: ObservableObject {
             add(carrier)
             return carrier
         }
-        return sameDay.first(where: { $0.effectiveMode == mode })
-            ?? sameDay.first(where: { $0.effectiveMode != .menopause })
+        if let existing = sameDay.first(where: { $0.effectiveMode == mode })
+            ?? sameDay.first(where: { $0.effectiveMode != .menopause }) {
+            return existing
+        }
+        guard Event.isLateDay(date, events: events, today: today) else { return nil }
+        let carrier = Event.lateCarrier(on: date, mode: mode)
+        add(carrier)
+        return carrier
     }
 
     /// True when `raw` is already on any event that day. Repeatable tags are never duplicates.

@@ -166,6 +166,44 @@ extension Event {
     var effectiveMode: TrackingMode { mode ?? .cycle }
 }
 
+// MARK: - Late period
+
+extension Event {
+    /// The note that marks a late-day carrier: a luteal event created to hold tags on a day after the last
+    /// generated cycle day, while the period is late (`EventStore.eventForLogging`). Stored in `note` so the
+    /// model and its JSON do not change.
+    static let lateDayNote = "Late luteal day"
+
+    /// How many days after the last generated cycle day still count as late luteal days. Beyond it no cycle
+    /// day applies, as before.
+    static let maxLateDays = 60
+
+    /// A Cycle or Planning carrier for a late day. It holds tags only: it never counts toward the current
+    /// cycle's span, so the next-period estimate stays put. Once archived it does count, since the finished
+    /// cycle really lasted that long.
+    var isLateCarrier: Bool { note == Event.lateDayNote && effectiveMode != .menopause }
+
+    /// The events that shape the current cycle's span: cycle events without menopause entries or late carriers.
+    static func generatedCycleEvents(_ events: [Event]) -> [Event] {
+        events.filter { $0.effectiveMode != .menopause && !$0.isLateCarrier }
+    }
+
+    /// True when `date` is a late luteal day: after the last generated cycle day, at most `maxLateDays` after
+    /// it, and not after `today`.
+    static func isLateDay(_ date: Date, events: [Event], today: Date = Date(), calendar: Calendar = .current) -> Bool {
+        let day = calendar.startOfDay(for: date)
+        guard day <= calendar.startOfDay(for: today),
+              let last = generatedCycleEvents(events).map({ calendar.startOfDay(for: $0.date) }).max(),
+              let after = calendar.dateComponents([.day], from: last, to: day).day else { return false }
+        return (1...maxLateDays).contains(after)
+    }
+
+    /// A new carrier for a late day in `mode`.
+    static func lateCarrier(on date: Date, mode: TrackingMode) -> Event {
+        Event(eventType: .luteal, date: date, note: lateDayNote, mode: mode)
+    }
+}
+
 // MARK: - Sample Events
 extension Event {
     static var sampleEvents: [Event] {

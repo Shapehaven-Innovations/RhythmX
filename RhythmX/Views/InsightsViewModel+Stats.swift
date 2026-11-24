@@ -12,12 +12,15 @@ extension InsightsViewModel {
     }
 
     func cycleStats(today: Date = Date()) -> CycleStats {
-        let currentDates = events.map(\.date)
+        // Late-day carriers hold tags only: they never stretch the current cycle, so the next-period estimate
+        // stays on the generated days and the period reads late.
+        let currentDates = events.filter { !$0.isLateCarrier }.map(\.date)
         let currentStart = currentDates.min()?.startOfDay
         let currentSpan = Self.spanDays(currentDates)
 
         // Cycle length: archived cycles when present, else the current one.
         // Blocks under `CyclePredictionService.minimumCycleLength` days are not real cycles and are left out.
+        // Archived late days do count: the finished cycle really lasted that long.
         let archivedSpans = archivedBlocks.compactMap {
             Self.spanDays($0.groupedEvents.flatMap { $0.events }.map(\.date))
         }.filter { $0 >= CyclePredictionService.minimumCycleLength }
@@ -38,6 +41,10 @@ extension InsightsViewModel {
             if offset >= 0 && offset < span {
                 day = offset + 1
                 phase = events.first { $0.date.startOfDay == today.startOfDay }?.eventType
+            } else if offset >= span && offset < span + Event.maxLateDays {
+                // A late period: the luteal phase goes on until the period is logged, up to the cap.
+                day = offset + 1
+                phase = .luteal
             }
         }
 
