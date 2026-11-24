@@ -152,7 +152,9 @@ enum CalendarSyncPlanner {
 
         if options.phaseStarts {
             for phase in [Event.EventType.follicular, .ovulation, .luteal] {
-                let days = Set(cycleEvents.filter { $0.eventType == phase }.map { calendar.startOfDay(for: $0.date) })
+                // Late carriers only hold tags: a carrier after untagged late days is not a new phase start.
+                let days = Set(cycleEvents.filter { $0.eventType == phase && !$0.isLateCarrier }
+                    .map { calendar.startOfDay(for: $0.date) })
                 for run in runs(of: days, calendar: calendar) {
                     result.append(SyncItem(key: "phase-\(phase.rawValue)-\(key(run.first))",
                                            title: CalendarSyncTitles.title(.phaseStart, phase: phase, discreet: discreet,

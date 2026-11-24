@@ -249,4 +249,40 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
         XCTAssertNil(empty.averageCycleLength)
         XCTAssertNil(empty.averagePeriodLength)
     }
+
+    // MARK: - Late period review fixes
+
+    func testNextPhaseCopySaysTodayOnExpectedDay() {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
+        let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(28))
+        XCTAssertEqual(s.nextPhaseCountdown, "Today", "never \"In 0 days\"")
+        XCTAssertEqual(s.nextPhaseSpoken, "Menstrual Phase starts today")
+        let mid = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(13))
+        XCTAssertEqual(mid.nextPhaseCountdown, mid.daysUntilNextPhase.map { "In \($0) day\($0 == 1 ? "" : "s")" })
+        XCTAssertEqual(PhaseWidgetSnapshot(phase: .luteal, cycleDay: 20, daysUntilNext: 9, nextPhase: .menstrual,
+                                           daysUntilNextPhase: 1).nextPhaseSpoken, "Menstrual Phase starts in 1 day")
+        XCTAssertNil(PhaseWidgetSnapshot(phase: nil, cycleDay: nil, daysUntilNext: nil).nextPhaseCountdown)
+    }
+
+    func testHeroMarkerParksAtEndOfLutealArcOnLateDay() {
+        XCTAssertEqual(TodayHeroView.markerFraction(day: 14, cycleLength: 28), 13.5 / 28, accuracy: 1e-9)
+        XCTAssertEqual(TodayHeroView.markerFraction(day: 28, cycleLength: 28), 27.5 / 28, accuracy: 1e-9)
+        XCTAssertEqual(TodayHeroView.markerFraction(day: 31, cycleLength: 28), 27.5 / 28, accuracy: 1e-9,
+                       "a late day must not wrap into the menstrual arc")
+    }
+
+    func testSettingsCycleTitleShowsLateDays() {
+        XCTAssertEqual(SettingsCycleInfoView.cycleTitle(day: 14, length: 28, nextPeriod: day(28), today: day(13)),
+                       "Day 14 of 28")
+        XCTAssertEqual(SettingsCycleInfoView.cycleTitle(day: 29, length: 28, nextPeriod: day(28), today: day(28)),
+                       "Day 29 · due today")
+        XCTAssertEqual(SettingsCycleInfoView.cycleTitle(day: 30, length: 28, nextPeriod: day(31), today: day(29)),
+                       "Day 30", "a longer-than-average cycle that is not late never reads \"of 28\"")
+        XCTAssertEqual(SettingsCycleInfoView.cycleTitle(day: 30, length: 28, nextPeriod: day(28), today: day(29)),
+                       "Day 30 · 1 day late")
+        XCTAssertEqual(SettingsCycleInfoView.cycleTitle(day: 31, length: 28, nextPeriod: day(28), today: day(30)),
+                       "Day 31 · 2 days late")
+        XCTAssertEqual(SettingsCycleInfoView.cycleTitle(day: nil, length: 28, nextPeriod: nil, today: day(0)),
+                       "No active cycle")
+    }
 }

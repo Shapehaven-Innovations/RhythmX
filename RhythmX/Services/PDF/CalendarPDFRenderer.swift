@@ -237,11 +237,13 @@ struct CalendarPDFRenderer {
 
     // MARK: Data behind the page (tested on their own)
 
-    /// Start-of-day to logged phase for the days of `month`.
-    func tintedDays(month: Date) -> [Date: Event.EventType] {
+    /// Start-of-day to logged phase for the days of `month`. With `today`, untagged late days read luteal, as on
+    /// the Calendar tab.
+    func tintedDays(month: Date, today: Date? = nil) -> [Date: Event.EventType] {
         var result: [Date: Event.EventType] = [:]
         for cell in CalendarMonthModel(containing: month, calendar: calendar).cells {
-            guard let day = cell, let phase = CalendarPhaseLookup.phase(on: day.date, events: events, calendar: calendar) else { continue }
+            guard let day = cell, let phase = CalendarPhaseLookup.phase(on: day.date, events: events, today: today,
+                                                                             calendar: calendar) else { continue }
             result[calendar.startOfDay(for: day.date)] = phase
         }
         return result
@@ -257,14 +259,15 @@ struct CalendarPDFRenderer {
         let start = InsightsViewModel(events: events, archivedBlocks: archivedBlocks, appSettings: AppSettings())
             .cycleStats(today: today).nextPeriodEstimate
         guard start != nil else { return [] }
-        let tinted = tintedDays(month: month)
+        let tinted = tintedDays(month: month, today: today)
         let todayStart = calendar.startOfDay(for: today)
         var result = Set<Date>()
         for cell in CalendarMonthModel(containing: month, calendar: calendar).cells {
             guard let day = cell else { continue }
             let date = calendar.startOfDay(for: day.date)
             guard tinted[date] == nil, date >= todayStart,
-                  CalendarPhaseLookup.isPredictedPeriod(date, start: start, length: Self.predictedLength, calendar: calendar)
+                  CalendarPhaseLookup.isPredictedPeriod(date, start: start, length: Self.predictedLength, today: today,
+                                                        calendar: calendar)
             else { continue }
             result.insert(date)
         }
@@ -280,7 +283,7 @@ struct CalendarPDFRenderer {
         let model = CalendarMonthModel(containing: month, calendar: calendar)
         let page = CGRect(origin: .zero, size: paper.size(orientation))
         let renderer = UIGraphicsPDFRenderer(bounds: page, format: PDFDrawing.format(title: "Calendar \(model.title)"))
-        let tinted = tintedDays(month: month)
+        let tinted = tintedDays(month: month, today: today)
         let fertile = fertileDays(month: month)
         let predicted = predictedDays(month: month, today: today)
         let alpha = lightTints ? Self.lightTintAlpha : Self.tintAlpha

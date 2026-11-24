@@ -33,8 +33,7 @@ struct QuickLogCardView: View {
     private var today: Date { now ?? Date() }
     private var mode: TrackingMode { appSettings.trackingMode }
     private var phase: Event.EventType? {
-        guard mode != .menopause else { return nil }
-        return myEvents.cycleEvents.first { $0.date.startOfDay == today.startOfDay }?.eventType
+        QuickLogCardLogic.phase(mode: mode, today: today, events: myEvents.events)
     }
     private var canLog: Bool { TagFormLogic.canHoldTags(on: today, mode: mode, events: myEvents.events) }
     private var tint: Color { phase?.defaultPhaseColor ?? DS.Color.accent }

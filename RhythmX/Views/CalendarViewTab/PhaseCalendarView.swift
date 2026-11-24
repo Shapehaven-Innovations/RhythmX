@@ -45,12 +45,13 @@ struct PhaseCalendarView: View {
     }
 
     private func dayCell(_ day: CalendarDay) -> some View {
-        let phase = CalendarPhaseLookup.phase(on: day.date, events: eventStore.cycleEvents)
+        let now = Date()
+        let phase = CalendarPhaseLookup.phase(on: day.date, events: eventStore.cycleEvents, today: now)
         let color = phase.map { appSettings.phaseColor(for: $0) }
         let isToday = Calendar.current.isDateInToday(day.date)
         let isSelected = selectedDate.map { Calendar.current.isDate($0, inSameDayAs: day.date) } ?? false
         let fertile = fertileStore.isFertile(day.date, events: eventStore.cycleEvents)
-        let predicted = phase == nil && day.date.startOfDay >= Date().startOfDay && CalendarPhaseLookup.isPredictedPeriod(day.date, start: predictedStart)
+        let predicted = phase == nil && CalendarPhaseLookup.isPredictedPeriod(day.date, start: predictedStart, today: now)
 
         return Button {
             selectedDate = day.date

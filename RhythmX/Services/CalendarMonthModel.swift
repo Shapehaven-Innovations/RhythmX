@@ -47,8 +47,13 @@ struct CalendarMonthModel {
 }
 
 enum CalendarPhaseLookup {
-    static func phase(on date: Date, events: [Event], calendar: Calendar = .current) -> Event.EventType? {
-        events.first { calendar.isDate($0.date, inSameDayAs: date) }?.eventType
+    /// The logged phase of `date`. With `today`, a late day with no carrier (`Event.isLateDay`) reads luteal,
+    /// as on Today and in the week strip; without it only logged days have a phase.
+    static func phase(on date: Date, events: [Event], today: Date? = nil,
+                      calendar: Calendar = .current) -> Event.EventType? {
+        if let event = events.first(where: { calendar.isDate($0.date, inSameDayAs: date) }) { return event.eventType }
+        guard let today else { return nil }
+        return Event.isLateDay(date, events: events, today: today, calendar: calendar) ? .luteal : nil
     }
 
     /// Phase per start-of-day, live events first, then archived cycle blocks. Menopause carriers never supply a
@@ -65,8 +70,12 @@ enum CalendarPhaseLookup {
         return map
     }
 
-    static func isPredictedPeriod(_ date: Date, start: Date?, length: Int = 5, calendar: Calendar = .current) -> Bool {
+    /// True when `date` is one of the `length` predicted period days from `start`. With `today`, a day before
+    /// today is never predicted (the past is not painted).
+    static func isPredictedPeriod(_ date: Date, start: Date?, length: Int = 5, today: Date? = nil,
+                                  calendar: Calendar = .current) -> Bool {
         guard let start else { return false }
+        if let today, calendar.startOfDay(for: date) < calendar.startOfDay(for: today) { return false }
         let d = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: date)).day ?? -1
         return d >= 0 && d < length
     }

@@ -37,8 +37,8 @@ struct PhaseWidgetView: View {
         if let day = snap.cycleDay { parts.append("Cycle day \(day)") }
         if let phase = snap.phase { parts.append(phase.displayName) }
         if let d = snap.daysUntilNext { parts.append(d == 0 ? "Next period expected today" : "Next period in \(days(d))") }
-        if let p = snap.nextPhase, let d = snap.daysUntilNextPhase, family == .systemLarge {
-            parts.append("\(p.displayName) starts in \(days(d))")
+        if let spoken = snap.nextPhaseSpoken, family == .systemLarge {
+            parts.append(spoken)
         }
         if snap.isFertileToday {
             parts.append((snap.fertileEndsIn ?? 0) == 0 ? "Fertile window ends today" : "Fertile window, ends in \(days(snap.fertileEndsIn ?? 0))")
@@ -342,9 +342,9 @@ struct PhaseWidgetView: View {
                         ?? snap.overdueDays.map { "\(days($0)) late" } ?? "Unknown",
                      detail: snap.nextPeriodDate.map { $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) },
                      tint: periodColor)
-                if let next = snap.nextPhase, let d = snap.daysUntilNextPhase {
+                if let next = snap.nextPhase, let countdown = snap.nextPhaseCountdown {
                     tile(title: "NEXT PHASE",
-                         value: "In \(days(d))",
+                         value: countdown,
                          detail: next.displayName,
                          tint: settings.phaseColor(for: next))
                 }

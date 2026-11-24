@@ -111,4 +111,15 @@ final class QuickLogCardLogicTests: XCTestCase {
         XCTAssertEqual(todayEvent?.intensity(for: "Symptom:Bloating"), .medium)
         XCTAssertTrue(QuickLogCardLogic.log(selection, store: store, on: now, mode: .cycle).isEmpty)
     }
+
+    // MARK: - Phase
+
+    func testPhaseOnUntaggedLateDayIsLuteal() {
+        let events = CycleGenerator.events(startDate: day(-30), cycleLength: 28)
+        XCTAssertNil(events.first { calendar.isDate($0.date, inSameDayAs: now) }, "today has no event")
+        XCTAssertEqual(QuickLogCardLogic.phase(mode: .cycle, today: now, events: events), .luteal)
+        XCTAssertNil(QuickLogCardLogic.phase(mode: .menopause, today: now, events: events))
+        XCTAssertEqual(QuickLogCardLogic.phase(mode: .cycle, today: day(-20), events: events),
+                       events.first { calendar.isDate($0.date, inSameDayAs: day(-20)) }?.eventType)
+    }
 }

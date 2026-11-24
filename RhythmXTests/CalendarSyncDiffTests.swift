@@ -225,4 +225,14 @@ final class CalendarSyncDiffTests: XCTestCase {
         XCTAssertEqual(items(cycle, blocks: blocks, options: only, today: 10).map(\.key), ["predicted-\(key(28))"])
         XCTAssertTrue(items([], blocks: [], options: only).isEmpty, "nothing to predict from")
     }
+
+    // MARK: - Late carriers
+
+    func testLateCarrierDoesNotAddSecondLutealStart() {
+        var only = none; only.phaseStarts = true
+        // Late days 28 and 29 have no carrier; day 30 holds tags.
+        let events = cycle + [Event.lateCarrier(on: day(30), mode: .cycle)]
+        let keys = items(events, options: only, today: 30).map(\.key)
+        XCTAssertEqual(keys.filter { $0.hasPrefix("phase-luteal") }, ["phase-luteal-\(key(16))"])
+    }
 }

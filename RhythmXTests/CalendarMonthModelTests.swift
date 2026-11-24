@@ -75,4 +75,31 @@ final class CalendarMonthModelTests: XCTestCase {
         XCTAssertFalse(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 23, c), start: start, length: 5, calendar: c))
         XCTAssertFalse(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 24, c), start: nil, length: 5, calendar: c))
     }
+
+    // MARK: - Late period
+
+    func testLateDayWithoutCarrierIsLuteal() {
+        let c = Calendar.current
+        let start = c.date(from: DateComponents(year: 2026, month: 9, day: 1))!
+        let events = CycleGenerator.events(startDate: start, cycleLength: 28)
+        let last = events.map(\.date).max()!
+        let late = c.date(byAdding: .day, value: 3, to: last)!
+        XCTAssertEqual(CalendarPhaseLookup.phase(on: late, events: events, today: late, calendar: c), .luteal)
+        XCTAssertNil(CalendarPhaseLookup.phase(on: c.date(byAdding: .day, value: 1, to: late)!, events: events,
+                                               today: late, calendar: c), "a future day is not late yet")
+        XCTAssertNil(CalendarPhaseLookup.phase(on: late, events: events, calendar: c),
+                     "without today, no late fallback")
+    }
+
+    func testPredictedPeriodNotPaintedInThePast() {
+        let c = cal()
+        let start = date(2026, 10, 24, c)
+        let today = date(2026, 10, 26, c)
+        XCTAssertFalse(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 25, c), start: start, length: 5,
+                                                             today: today, calendar: c))
+        XCTAssertTrue(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 26, c), start: start, length: 5,
+                                                            today: today, calendar: c))
+        XCTAssertTrue(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 28, c), start: start, length: 5,
+                                                            today: today, calendar: c))
+    }
 }

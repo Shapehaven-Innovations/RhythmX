@@ -113,6 +113,13 @@ struct TodayHeroView: View {
         }
     }
 
+    /// The marker's position around the ring (0 = top, 1 = a full turn). A late day (past `cycleLength`) parks
+    /// at the end of the luteal arc instead of wrapping into the menstrual arc.
+    static func markerFraction(day: Int, cycleLength: Int) -> Double {
+        let length = max(cycleLength, 1)
+        return (Double(min(max(day, 1), length)) - 0.5) / Double(length)
+    }
+
     private func phaseRing(size: CGFloat) -> some View {
         let radius = (size - Self.ringWidth) / 2
         let circumference = 2 * .pi * radius
@@ -127,7 +134,7 @@ struct TodayHeroView: View {
                     .padding(Self.ringWidth / 2)
             }
             if let day = snapshot.cycleDay, let phase = snapshot.phase {
-                let angle = (Double(day) - 0.5) / Double(cycleLength) * 2 * .pi - .pi / 2
+                let angle = Self.markerFraction(day: day, cycleLength: cycleLength) * 2 * .pi - .pi / 2
                 ZStack {
                     Circle().fill(phase.defaultPhaseColor.opacity(0.22)).frame(width: 19, height: 19)
                     Circle().fill(DS.Color.cardBackground).frame(width: 15, height: 15)

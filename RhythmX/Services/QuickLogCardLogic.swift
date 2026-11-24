@@ -45,6 +45,13 @@ enum QuickLogCardLogic {
 
     static let eyebrow = "From your daily insight"
 
+    /// Today's phase for the card: the logged phase, or luteal on an untagged late day. None in Menopause.
+    static func phase(mode: TrackingMode, today: Date, events: [Event],
+                      calendar: Calendar = .current) -> Event.EventType? {
+        guard mode != .menopause else { return nil }
+        return TagFormLogic.phase(on: today, events: events, today: today, calendar: calendar)
+    }
+
     static func question(mode: TrackingMode, phase: Event.EventType?) -> String {
         guard mode != .menopause, let phase else { return "Have you noticed anything today?" }
         return "Anything from your \(phase.rawValue) phase today?"

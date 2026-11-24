@@ -47,6 +47,19 @@ struct PhaseWidgetSnapshot: Equatable {
 
     static let periodSoonDays = 3
 
+    /// The next phase countdown as the widget shows it: "Today" on the expected day (0), never "In 0 days".
+    var nextPhaseCountdown: String? {
+        daysUntilNextPhase.map { $0 <= 0 ? "Today" : "In \(Self.days($0))" }
+    }
+
+    /// The next phase for VoiceOver: "Menstrual starts today" or "Ovulation starts in 3 days".
+    var nextPhaseSpoken: String? {
+        guard let next = nextPhase, let d = daysUntilNextPhase else { return nil }
+        return d <= 0 ? "\(next.displayName) starts today" : "\(next.displayName) starts in \(Self.days(d))"
+    }
+
+    private static func days(_ n: Int) -> String { "\(n) day\(n == 1 ? "" : "s")" }
+
     static let sample = PhaseWidgetSnapshot(
         phase: .follicular, cycleDay: 8, daysUntilNext: 20,
         nextPhase: .ovulation, daysUntilNextPhase: 5, cycleLength: 28,

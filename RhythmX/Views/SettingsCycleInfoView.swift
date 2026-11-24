@@ -88,12 +88,27 @@ struct SettingsCycleInfoView: View {
 
     // MARK: - Current cycle
 
+    /// The current cycle card's title. A late day reads "Day 31 · 3 days late", the expected day
+    /// "Day 29 · due today", and a day past `length` that is not late just "Day 30", never "Day 31 of 28".
+    static func cycleTitle(day: Int?, length: Int, nextPeriod: Date?, today: Date,
+                           calendar: Calendar = .current) -> String {
+        guard let day else { return "No active cycle" }
+        if let next = nextPeriod,
+           let until = calendar.dateComponents([.day], from: calendar.startOfDay(for: today),
+                                               to: calendar.startOfDay(for: next)).day {
+            if until < 0 { return "Day \(day) · \(-until) day\(until == -1 ? "" : "s") late" }
+            if until == 0 { return "Day \(day) · due today" }
+        }
+        return day > length ? "Day \(day)" : "Day \(day) of \(length)"
+    }
+
     private var currentCycleCard: some View {
         HStack(spacing: DS.Spacing.md) {
             PhaseRingView(cycleLength: stats.averageCycleLength ?? 28, currentPhase: stats.currentPhase)
                 .frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 2) {
-                Text(stats.currentCycleDay.map { "Day \($0) of \(stats.averageCycleLength ?? 28)" } ?? "No active cycle")
+                Text(Self.cycleTitle(day: stats.currentCycleDay, length: stats.averageCycleLength ?? 28,
+                                     nextPeriod: stats.nextPeriodEstimate, today: Date()))
                     .font(DS.Font.sectionHeader).foregroundColor(DS.Color.primaryText)
                 if isMenopause {
                     if let months = monthsSinceLastPeriod {
