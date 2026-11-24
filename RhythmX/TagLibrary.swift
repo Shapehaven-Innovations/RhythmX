@@ -18,7 +18,8 @@ enum TagLibrary {
         ],
         .exercise: [
             "Light Walk", "Yoga", "High Intensity", "Rest Day",
-            "Stretching", "Swimming", "Cycling"
+            "Stretching", "Swimming", "Cycling", "Jog", "Run", "Strength Training",
+            "Pilates", "Hiking", "Dance", "Weightlifting", "Rowing", "Elliptical", "Boxing"
         ],
         .medication: [
             "Ibuprofen", "Naproxen", "Birth Control", "Iron Supplement",
