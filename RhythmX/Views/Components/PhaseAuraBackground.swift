@@ -115,8 +115,7 @@ private struct AuraLayers: View, Equatable {
         TimelineView(.animation(minimumInterval: AmbientMotion.minimumInterval, paused: !moving)) { timeline in
             let t = moving ? timeline.date.timeIntervalSinceReferenceDate : 0
             ZStack {
-                MeshGradient(width: 3, height: 3, points: Self.points(t), colors: palette.mesh.map(DS.Color.solid),
-                             smoothsColors: true)
+                meshBackground(t)
                 if palette.isDark {
                     NightWaves(colors: palette.waves)
                 }
@@ -125,6 +124,17 @@ private struct AuraLayers: View, Equatable {
                                    time: moving ? t : nil, shooting: shooting)
                 }
             }
+        }
+    }
+
+    /// The animated mesh on iOS 18; a still diagonal gradient of the same colours before that.
+    @ViewBuilder
+    private func meshBackground(_ t: Double) -> some View {
+        if #available(iOS 18.0, *) {
+            MeshGradient(width: 3, height: 3, points: Self.points(t), colors: palette.mesh.map(DS.Color.solid),
+                         smoothsColors: true)
+        } else {
+            LinearGradient(colors: palette.mesh.map(DS.Color.solid), startPoint: .topLeading, endPoint: .bottomTrailing)
         }
     }
 

@@ -365,7 +365,7 @@ struct PartnerView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { dismiss() } label: { Image(systemName: "checkmark") }
-                        .buttonStyle(.glassProminent)
+                        .rhythmGlassProminentButtonStyle()
                         .tint(DS.Color.accent)
                         .accessibilityLabel("Done")
                 }

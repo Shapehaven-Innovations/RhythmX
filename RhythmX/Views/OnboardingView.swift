@@ -163,7 +163,7 @@ struct OnboardingView: View {
                         .foregroundColor(DS.Color.primaryText)
                         .frame(width: 44, height: 44)
                 }
-                .glassEffect(.regular.interactive(), in: .circle)
+                .rhythmGlass(interactive: true, in: Circle())
                 .accessibilityLabel("Back")
             }
             HStack(spacing: 6) {

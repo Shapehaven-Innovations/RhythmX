@@ -4,7 +4,7 @@ A private menstrual cycle tracker for iPhone. Log your cycle, tag how you feel, 
 
 **No account. No ads. No tracking. No network access other than Apple's in-app purchase system.**
 
-![iOS 26+](https://img.shields.io/badge/iOS-26%2B-5E264F) ![SwiftUI](https://img.shields.io/badge/SwiftUI-Swift%205-E8A5B8) ![License](https://img.shields.io/badge/license-Apache%202.0-lightgrey)
+![iOS 17+](https://img.shields.io/badge/iOS-17%2B-5E264F) ![SwiftUI](https://img.shields.io/badge/SwiftUI-Swift%205-E8A5B8) ![License](https://img.shields.io/badge/license-Apache%202.0-lightgrey)
 
 ---
 
@@ -51,7 +51,7 @@ If Plus ends, the Plus features switch off and all of your data stays.
 
 ## Requirements
 
-- iOS 26.0 or newer, iPhone (the on-device summary also needs a device with Apple Intelligence turned on)
+- iOS 17.0 or newer, iPhone. iOS 26 adds the Liquid Glass look; the on-device summary and daily insight writing need iOS 26 and a device with Apple Intelligence turned on, and older iOS shows the plain template insights
 - Xcode 26 or newer with the iOS 26 SDK
 - Swift 5, SwiftUI, Swift Charts, StoreKit 2, WidgetKit, App Intents, HealthKit, EventKit
 
@@ -59,7 +59,7 @@ If Plus ends, the Plus features switch off and all of your data stays.
 
 1. Clone this repository.
 2. Open `RhythmX.xcodeproj` in Xcode.
-3. Select the `RhythmX` scheme and run on an iOS 26+ simulator or device. The scheme uses `RhythmX/Purchases/RhythmX.storekit` for local purchase testing.
+3. Select the `RhythmX` scheme and run on an iOS 17+ simulator or device. The scheme uses `RhythmX/Purchases/RhythmX.storekit` for local purchase testing.
 
 First launch shows five short, skippable onboarding pages: the welcome (with Restore from a Backup), what you track, an optional last period start, the four phases, and the greeting with a permissions primer that asks nothing until you tap. Settings > Replay welcome shows them again without changing your data.
 

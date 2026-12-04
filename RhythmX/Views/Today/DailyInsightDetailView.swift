@@ -49,7 +49,7 @@ struct DailyInsightDetailView: View {
     @State private var loggedTick = 0
     @State private var shareImage: ShareCardImage?
 
-    init(model: DailyInsightDetailModel, streamer: InsightTileStreaming = SystemInsightTileStreamer(),
+    init(model: DailyInsightDetailModel, streamer: InsightTileStreaming = DefaultInsightTileStreamer.make(),
          fixedProgress: Double? = nil, onAddTag: @escaping () -> Void = {}) {
         self.model = model
         self.streamer = streamer
@@ -77,7 +77,7 @@ struct DailyInsightDetailView: View {
                         Label(streaming ? "Writing on this device" : "Written on this device", systemImage: "sparkles")
                             .font(.caption.weight(.semibold))
                             .foregroundColor(DS.Color.accent)
-                            .symbolEffect(.breathe, isActive: streaming && !reduceMotion)
+                            .rhythmBreatheSymbol(isActive: streaming && !reduceMotion)
                     }
                     InsightRevealText(text: text, elapsed: elapsed, reveal: reveal, streaming: streaming,
                                       sweep: (timeline.date.timeIntervalSinceReferenceDate / 1.4).truncatingRemainder(dividingBy: 1))
@@ -173,7 +173,7 @@ struct DailyInsightDetailView: View {
                     .foregroundColor(DS.Color.primaryText)
                     .frame(width: 44, height: 44)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
+            .rhythmGlass(interactive: true, in: Circle())
             .accessibilityLabel("Close")
         }
     }

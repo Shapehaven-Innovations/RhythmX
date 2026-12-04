@@ -214,7 +214,7 @@ struct TodayHeroView: View {
                 .padding(.horizontal, DS.Spacing.sm)
                 .frame(minHeight: 36)
         }
-        .buttonStyle(.glassProminent)
+        .rhythmGlassProminentButtonStyle()
         .tint(DS.Color.accent)
         .disabled(actionDisabled)
         .frame(minHeight: 44)

@@ -20,7 +20,7 @@ struct FoundationModelsInsightWriter: InsightWriting {
     let generator: InsightTextGenerating
     let template: TemplateInsightWriter
 
-    init(generator: InsightTextGenerating = SystemInsightTextGenerator(), template: TemplateInsightWriter = TemplateInsightWriter()) {
+    init(generator: InsightTextGenerating = DefaultInsightTextGenerator.make(), template: TemplateInsightWriter = TemplateInsightWriter()) {
         self.generator = generator
         self.template = template
     }
@@ -113,6 +113,7 @@ struct FoundationModelsInsightWriter: InsightWriting {
 
 // MARK: - System model
 
+@available(iOS 26.0, *)
 @Generable
 struct GeneratedDailyTiles {
     @Guide(description: "One warm, plain sentence for today, under 90 characters.")
@@ -129,6 +130,7 @@ enum InsightGenerationError: Error {
 
 /// The Foundation Models generator. Checks availability at runtime: the model needs an eligible device with
 /// Apple Intelligence on and ready.
+@available(iOS 26.0, *)
 struct SystemInsightTextGenerator: InsightTextGenerating {
     var isAvailable: Bool {
         if case .available = SystemLanguageModel.default.availability { return true }
@@ -149,5 +151,22 @@ struct SystemInsightTextGenerator: InsightTextGenerating {
             return trimmed.isEmpty ? nil : trimmed
         }
         return GeneratedInsightText(moodLine: tiles.moodLine, energy: optional(tiles.energy), pattern: optional(tiles.pattern))
+    }
+}
+
+/// Stands in for the system model on iOS versions before 26, where Foundation Models does not exist.
+/// The writer then falls back to the template insights, as it does when Apple Intelligence is off.
+struct UnavailableInsightTextGenerator: InsightTextGenerating {
+    var isAvailable: Bool { false }
+
+    func generate(for facts: InsightFacts) async throws -> GeneratedInsightText {
+        throw InsightGenerationError.unavailable
+    }
+}
+
+enum DefaultInsightTextGenerator {
+    static func make() -> InsightTextGenerating {
+        if #available(iOS 26.0, *) { return SystemInsightTextGenerator() }
+        return UnavailableInsightTextGenerator()
     }
 }

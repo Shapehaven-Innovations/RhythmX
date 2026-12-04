@@ -87,6 +87,7 @@ extension FoundationModelsInsightWriter {
 
 // MARK: - System model
 
+@available(iOS 26.0, *)
 @Generable
 struct GeneratedTileText {
     @Guide(description: "One or two short, plain sentences, under 140 characters.")
@@ -94,6 +95,7 @@ struct GeneratedTileText {
 }
 
 /// The Foundation Models streamer. Checks availability at runtime.
+@available(iOS 26.0, *)
 struct SystemInsightTileStreamer: InsightTileStreaming {
     var isAvailable: Bool { SystemInsightTextGenerator().isAvailable }
 
@@ -120,5 +122,21 @@ struct SystemInsightTileStreamer: InsightTileStreaming {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+}
+
+/// Stands in for the system streamer on iOS versions before 26: nothing streams, the tile keeps its template text.
+struct UnavailableInsightTileStreamer: InsightTileStreaming {
+    var isAvailable: Bool { false }
+
+    func stream(kind: DailyInsightTile.Kind, facts: InsightFacts) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { $0.finish(throwing: InsightGenerationError.unavailable) }
+    }
+}
+
+enum DefaultInsightTileStreamer {
+    static func make() -> InsightTileStreaming {
+        if #available(iOS 26.0, *) { return SystemInsightTileStreamer() }
+        return UnavailableInsightTileStreamer()
     }
 }

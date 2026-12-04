@@ -70,6 +70,7 @@
 		393A2B5ACFEA078F63A8437F /* ArchiveModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EADFBF436F5FDB7DFB8CC1B /* ArchiveModeTests.swift */; };
 		3A0A2F8CA4284AD70BEA2CD7 /* OnboardingPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 922BDD6433CAA7F25E49ED4F /* OnboardingPages.swift */; };
 		3A8A48FA5D2FB27DFA933106 /* TagParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0777E305B273B00F5A443E /* TagParser.swift */; };
+		3B03302537DBDA25BD8604C1 /* RhythmXUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF31C8137C0352C75E46D870 /* RhythmXUITests.swift */; };
 		3B0FDDDA12C6F40498366713 /* StorageContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 864388A63C0EEF8C9104B7CE /* StorageContractTests.swift */; };
 		3B7D1E4F9A2C5068B1D3E5F7 /* LogPeriodScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C8E2F5A0B3D6179C2E4F608 /* LogPeriodScreenshotTests.swift */; };
 		3B889F1FDBE7836A4C65ECFD /* ExportGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A9051450E65C975D72C6A2 /* ExportGateTests.swift */; };
@@ -90,6 +91,7 @@
 		533260102349CE591A8BEC61 /* DailyInsightDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2DB83470885AA491085C151 /* DailyInsightDetailView.swift */; };
 		54409002B603ECB12356D876 /* PatternSummaryProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A9430E84FF21956A852CF6F /* PatternSummaryProvider.swift */; };
 		55C0E286DD84EF02C13734D1 /* WeekStripSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1FF5C43FE7926343F62543A /* WeekStripSnapshotTests.swift */; };
+		5830B5C3C38B9A5096B2A685 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 070446420BBAB7D83402B5F3 /* Foundation.framework */; };
 		5B0FE2511D7A423659034B4A /* PhaseWidgetSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79747CEC81292F21D21BF61B /* PhaseWidgetSnapshotTests.swift */; };
 		5C209F14203E83373F3E0DAD /* OnboardingInsightScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E85AB29807A9AB008CFE5FA /* OnboardingInsightScreenshotTests.swift */; };
 		5CCEB721D05E6D98D95ECAAD /* CalendarSyncPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FDD4CE7DB6B326DF49CE631 /* CalendarSyncPolicyTests.swift */; };
@@ -255,6 +257,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		533A4FB3B28415C0710FCD09 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9A284F8E2CA701960021A785 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9A284F952CA701960021A785;
+			remoteInfo = RhythmX;
+		};
 		53AB9AE62494D995E79D217F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 9A284F8E2CA701960021A785 /* Project object */;
@@ -392,6 +401,7 @@
 		62C30663B211400605F588C2 /* PDFPageSetupTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PDFPageSetupTests.swift; sourceTree = "<group>"; };
 		62F06CA79593C616C50AA596 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/SwiftUI.framework; sourceTree = DEVELOPER_DIR; };
 		64658B4721D08E5694047DD3 /* PatternSummaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PatternSummaryTests.swift; sourceTree = "<group>"; };
+		64A2F11AD72EF2F400E05476 /* RhythmXUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RhythmXUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		64F0F6B5C816E3ED078E91DA /* FertileStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FertileStoreTests.swift; sourceTree = "<group>"; };
 		65CA4B9F7954C5DF652EA2A8 /* DoctorReportPDFRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DoctorReportPDFRenderer.swift; path = ../Services/PDF/DoctorReportPDFRenderer.swift; sourceTree = "<group>"; };
 		65EFC9FD9EB9E8F991623538 /* DailyInsightsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyInsightsTests.swift; sourceTree = "<group>"; };
@@ -516,6 +526,7 @@
 		FDACC3114A6523C4E9EF0609 /* LegalLinks.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LegalLinks.swift; sourceTree = "<group>"; };
 		FE396AB01DA533B27EDCABE8 /* CheckInReminderTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckInReminderTests.swift; sourceTree = "<group>"; };
 		FEF44BE876CE571D491E9E30 /* DoctorReportTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DoctorReportTests.swift; sourceTree = "<group>"; };
+		FF31C8137C0352C75E46D870 /* RhythmXUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RhythmXUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -538,6 +549,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				C597B66CFC1F593A4E67373A /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		83622CA61D23CD14A73E5BBB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5830B5C3C38B9A5096B2A685 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -744,6 +763,7 @@
 				76AA5906FBE2327D3BF32F82 /* Frameworks */,
 				7D69A98C5AD666AE84DA19D6 /* RhythmXTests */,
 				67D5AE242F48D3AA9353B492 /* RhythmXWidget */,
+				BE5712228B7D4DAD63D58281 /* RhythmXUITests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -753,6 +773,7 @@
 				9A284F962CA701960021A785 /* RhythmX.app */,
 				B20E32321D7ACF00857D3CE8 /* RhythmXTests.xctest */,
 				9401E90A94654ACE8880815E /* RhythmXWidget.appex */,
+				64A2F11AD72EF2F400E05476 /* RhythmXUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -911,6 +932,15 @@
 			path = Today;
 			sourceTree = "<group>";
 		};
+		BE5712228B7D4DAD63D58281 /* RhythmXUITests */ = {
+			isa = PBXGroup;
+			children = (
+				FF31C8137C0352C75E46D870 /* RhythmXUITests.swift */,
+			);
+			name = RhythmXUITests;
+			path = RhythmXUITests;
+			sourceTree = "<group>";
+		};
 		C1BADC40EB05DF2C2C23FAC7 /* Skin */ = {
 			isa = PBXGroup;
 			children = (
@@ -985,6 +1015,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		6D81717D23301048C59F333D /* RhythmXUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 67C650C46FDA68AFDFBA94CA /* Build configuration list for PBXNativeTarget "RhythmXUITests" */;
+			buildPhases = (
+				A75900CF46251B7B402D2FA8 /* Sources */,
+				83622CA61D23CD14A73E5BBB /* Frameworks */,
+				B6FBFEFBF3CCCDCED4BFD1F3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4A40C78180F62520E9CBBF68 /* PBXTargetDependency */,
+			);
+			name = RhythmXUITests;
+			productName = RhythmXUITests;
+			productReference = 64A2F11AD72EF2F400E05476 /* RhythmXUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		918F749848214290308B5545 /* RhythmXWidget */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = E98851DF436897D258F4685E /* Build configuration list for PBXNativeTarget "RhythmXWidget" */;
@@ -1075,6 +1123,7 @@
 				9A284F952CA701960021A785 /* RhythmX */,
 				EACC834CD07ADAB0A24B5BA2 /* RhythmXTests */,
 				918F749848214290308B5545 /* RhythmXWidget */,
+				6D81717D23301048C59F333D /* RhythmXUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -1096,6 +1145,13 @@
 				9A284FA12CA701980021A785 /* Preview Assets.xcassets in Resources */,
 				9A284F9E2CA701980021A785 /* Assets.xcassets in Resources */,
 				353EA7ADADA981C582C524D2 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B6FBFEFBF3CCCDCED4BFD1F3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1279,6 +1335,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A75900CF46251B7B402D2FA8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3B03302537DBDA25BD8604C1 /* RhythmXUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		AEDF887B04C2A2C04C21E6F2 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1368,6 +1432,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		4A40C78180F62520E9CBBF68 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = RhythmX;
+			target = 9A284F952CA701960021A785 /* RhythmX */;
+			targetProxy = 533A4FB3B28415C0710FCD09 /* PBXContainerItemProxy */;
+		};
 		A1377E92038A63C70577A2EF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = RhythmX;
@@ -1394,13 +1464,13 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RhythmXWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = RhythmX;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.1.1;
+				MARKETING_VERSION = 2.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.Rhythm.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1418,13 +1488,30 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.Rhythm.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RhythmX.app/RhythmX";
+			};
+			name = Debug;
+		};
+		9145AD2370AA83FE0DF74EEA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = P9Z5QB8965;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = beta.RhythmXUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = RhythmX;
 			};
 			name = Debug;
 		};
@@ -1480,7 +1567,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -1538,7 +1625,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -1571,12 +1658,12 @@
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen.storyboard;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.1.1;
+				MARKETING_VERSION = 2.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.Rhythm;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1611,12 +1698,12 @@
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen.storyboard;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.1.1;
+				MARKETING_VERSION = 2.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.Rhythm;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1630,6 +1717,24 @@
 			};
 			name = Release;
 		};
+		C95EFAF783F9A3F381970FA3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = P9Z5QB8965;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = beta.RhythmXUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = RhythmX;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		C9D019C9B1897F31EB7EA8F4 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1637,7 +1742,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.Rhythm.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1659,13 +1764,13 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RhythmXWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = RhythmX;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.1.1;
+				MARKETING_VERSION = 2.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.Rhythm.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1678,6 +1783,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		67C650C46FDA68AFDFBA94CA /* Build configuration list for PBXNativeTarget "RhythmXUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C95EFAF783F9A3F381970FA3 /* Release */,
+				9145AD2370AA83FE0DF74EEA /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		95D0F7FC7696D7A813C9E399 /* Build configuration list for PBXNativeTarget "RhythmXTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

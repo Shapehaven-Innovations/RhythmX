@@ -283,7 +283,7 @@ struct RoundGlyphButton: View {
                 ZStack {
                     if isSelected {
                         Circle()
-                            .fill(RadialGradient(colors: [DS.Color.accent.mix(with: DS.Color.moon, by: 0.45), DS.Color.accent],
+                            .fill(RadialGradient(colors: [DS.Color.accent.rhythmMix(with: DS.Color.moon, by: 0.45), DS.Color.accent],
                                                  center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: diameter * 0.7))
                             .shadow(color: DS.Color.accent.opacity(0.45), radius: 10, x: 0, y: 8)
                     } else {

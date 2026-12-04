@@ -245,7 +245,7 @@ struct TagFormView: View {
         Button { dismiss() } label: {
             Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 30, height: 30)
         }
-        .buttonStyle(.glass)
+        .rhythmGlassButtonStyle()
         .buttonBorderShape(.circle)
         .accessibilityLabel("Close")
     }

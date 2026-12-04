@@ -70,15 +70,25 @@ struct InsightRevealText: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    var body: some View {
+    private var base: some View {
         Text(text)
             .font(.title3.weight(.semibold))
             .foregroundColor(DS.Color.primaryText)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .textRenderer(RevealTextRenderer(elapsed: elapsed, reveal: reveal, streaming: streaming, sweep: sweep,
-                                             glint: DS.Color.moon.opacity(colorScheme == .dark ? 0.95 : 0.85)))
-            .accessibilityLabel(text)
+    }
+
+    /// The word-by-word reveal uses a text renderer (iOS 18); before that the text simply shows.
+    var body: some View {
+        Group {
+            if #available(iOS 18.0, *) {
+                base.textRenderer(RevealTextRenderer(elapsed: elapsed, reveal: reveal, streaming: streaming, sweep: sweep,
+                                                     glint: DS.Color.moon.opacity(colorScheme == .dark ? 0.95 : 0.85)))
+            } else {
+                base
+            }
+        }
+        .accessibilityLabel(text)
     }
 }
 
@@ -91,6 +101,11 @@ struct InsightCurveChart: View {
     let progress: Double
     /// 0 to 1, the marker's glow.
     let glow: Double
+
+    /// Quarter-day samples across the cycle, for the curves.
+    static func sampleDays(_ length: Int) -> [Double] {
+        Array(stride(from: 1.0, through: Double(max(length, 1)), by: 0.25))
+    }
 
     var body: some View {
         switch chart {
@@ -136,15 +151,25 @@ struct InsightCurveChart: View {
 
                 // The curves, drawn in from the left.
                 Chart {
-                    LinePlot(x: "Day", y: "LH", domain: 1...Double(length)) { HormoneCurve.level(.lh, day: $0, length: length) }
-                        .foregroundStyle(by: .value("Hormone", "LH"))
-                        .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, dash: [4, 4]))
-                    LinePlot(x: "Day", y: "Estrogen", domain: 1...Double(length)) { HormoneCurve.level(.estrogen, day: $0, length: length) }
-                        .foregroundStyle(by: .value("Hormone", "Estrogen"))
-                        .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round))
-                    LinePlot(x: "Day", y: "Progesterone", domain: 1...Double(length)) { HormoneCurve.level(.progesterone, day: $0, length: length) }
-                        .foregroundStyle(by: .value("Hormone", "Progesterone"))
-                        .lineStyle(StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                    // Dense LineMark samples (LinePlot needs iOS 18).
+                    ForEach(Self.sampleDays(length), id: \.self) { d in
+                        LineMark(x: .value("Day", d), y: .value("Level", HormoneCurve.level(.lh, day: d, length: length)),
+                                 series: .value("Hormone", "LH"))
+                            .foregroundStyle(by: .value("Hormone", "LH"))
+                    }
+                    .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, dash: [4, 4]))
+                    ForEach(Self.sampleDays(length), id: \.self) { d in
+                        LineMark(x: .value("Day", d), y: .value("Level", HormoneCurve.level(.estrogen, day: d, length: length)),
+                                 series: .value("Hormone", "Estrogen"))
+                            .foregroundStyle(by: .value("Hormone", "Estrogen"))
+                    }
+                    .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                    ForEach(Self.sampleDays(length), id: \.self) { d in
+                        LineMark(x: .value("Day", d), y: .value("Level", HormoneCurve.level(.progesterone, day: d, length: length)),
+                                 series: .value("Hormone", "Progesterone"))
+                            .foregroundStyle(by: .value("Hormone", "Progesterone"))
+                    }
+                    .lineStyle(StrokeStyle(lineWidth: 2.6, lineCap: .round))
                 }
                 .chartForegroundStyleScale(["LH": DS.Color.phase3, "Estrogen": DS.Color.phase2,
                                             "Progesterone": DS.Color.accent])

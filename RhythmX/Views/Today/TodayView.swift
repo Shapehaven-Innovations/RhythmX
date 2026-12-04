@@ -167,7 +167,7 @@ struct TodayView: View {
                 addTagAfterDetail = true
                 detail = nil
             }
-            .navigationTransition(.zoom(sourceID: model.tile.id, in: tileZoom))
+            .rhythmZoomTransition(sourceID: model.tile.id, in: tileZoom)
         }
         .sheet(isPresented: $showAllInsights) {
             if let insights { DailyInsightsListView(insights: insights) }
@@ -203,7 +203,7 @@ struct TodayView: View {
                     .foregroundColor(DS.Color.primaryText)
                     .frame(width: 44, height: 44)
             }
-            .glassEffect(.regular.interactive(), in: .circle)
+            .rhythmGlass(interactive: true, in: Circle())
             .accessibilityLabel("Share RhythmX")
             .accessibilityHint("Opens the Share screen")
         }
@@ -312,7 +312,7 @@ struct TodayView: View {
             DailyInsightTileView(tile: tile, context: context, stacked: stacked)
         }
         .buttonStyle(TilePressStyle())
-        .matchedTransitionSource(id: tile.id, in: tileZoom)
+        .rhythmZoomSource(id: tile.id, in: tileZoom)
     }
 
     /// The pull-up's content for a tile, from the same stores the tile was written from.

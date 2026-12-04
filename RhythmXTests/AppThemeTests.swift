@@ -54,11 +54,11 @@ final class AppThemeTests: XCTestCase {
     }
 
     private func components(_ color: Color, dark: Bool) -> [Int] {
-        let style: UIUserInterfaceStyle = dark ? .dark : .light
-        let resolved = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        resolved.getRed(&r, green: &g, blue: &b, alpha: &a)
-        return [Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded())]
+        // Resolve through SwiftUI: on iOS 17 `UIColor(color)` freezes a dynamic colour to its light value.
+        var environment = EnvironmentValues()
+        environment.colorScheme = dark ? .dark : .light
+        let resolved = color.resolve(in: environment)
+        return [Int((resolved.red * 255).rounded()), Int((resolved.green * 255).rounded()), Int((resolved.blue * 255).rounded())]
     }
 
     // MARK: - Catalogue

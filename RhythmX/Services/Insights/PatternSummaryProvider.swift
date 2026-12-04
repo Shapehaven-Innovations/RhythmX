@@ -50,10 +50,13 @@ struct PatternSummaryProvider: PatternSummarizing {
     init(availability: (() -> Bool)? = nil,
          generate: ((_ instructions: String, _ prompt: String) async throws -> String)? = nil) {
         self.availability = availability ?? {
-            if case .available = SystemLanguageModel.default.availability { return true }
+            if #available(iOS 26.0, *) {
+                if case .available = SystemLanguageModel.default.availability { return true }
+            }
             return false
         }
         self.generate = generate ?? { instructions, prompt in
+            guard #available(iOS 26.0, *) else { throw PatternSummaryError.unavailable }
             let session = LanguageModelSession(instructions: instructions)
             return try await session.respond(to: prompt).content
         }

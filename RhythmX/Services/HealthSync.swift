@@ -158,10 +158,17 @@ final class HealthKitStore: HealthStoring {
 
     func saveFlowDays(_ days: [HealthMapping.FlowDay]) async throws -> [String: UUID] {
         guard !days.isEmpty else { return [:] }
-        // The app records no flow intensity, so every day is "unspecified".
+        // The app records no flow intensity, so every day is "unspecified". iOS 18 renamed the value type;
+        // `unspecified` is the same raw value in both.
+        let unspecifiedFlow: Int
+        if #available(iOS 18.0, *) {
+            unspecifiedFlow = HKCategoryValueVaginalBleeding.unspecified.rawValue
+        } else {
+            unspecifiedFlow = HKCategoryValueMenstrualFlow.unspecified.rawValue
+        }
         let samples = days.map { day in
             (day.dayKey, HKCategorySample(type: Self.flowType,
-                                          value: HKCategoryValueVaginalBleeding.unspecified.rawValue,
+                                          value: unspecifiedFlow,
                                           start: day.start, end: day.end,
                                           metadata: [HKMetadataKeyMenstrualCycleStart: day.isCycleStart]))
         }

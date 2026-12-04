@@ -89,7 +89,7 @@ struct InfoSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action: done) { Image(systemName: "checkmark") }
-                        .buttonStyle(.glassProminent)
+                        .rhythmGlassProminentButtonStyle()
                         .tint(DS.Color.accent)
                         .accessibilityLabel("Done")
                 }

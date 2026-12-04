@@ -40,6 +40,16 @@
                ReferencedContainer = "container:RhythmX.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "6D81717D23301048C59F333D"
+               BuildableName = "RhythmXUITests.xctest"
+               BlueprintName = "RhythmXUITests"
+               ReferencedContainer = "container:RhythmX.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

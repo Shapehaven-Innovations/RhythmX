@@ -41,3 +41,92 @@ struct CardSurface: View {
 extension View {
     func cardStyle() -> some View { modifier(CardStyle()) }
 }
+
+// MARK: - Liquid Glass compatibility (iOS 26 look, iOS 17+ fallback)
+
+extension View {
+    /// Liquid Glass on iOS 26; a thin material in the same shape before that.
+    @ViewBuilder
+    func rhythmGlass<S: Shape>(interactive: Bool = false, in shape: S) -> some View {
+        if #available(iOS 26.0, *) {
+            if interactive {
+                glassEffect(.regular.interactive(), in: shape)
+            } else {
+                glassEffect(.regular, in: shape)
+            }
+        } else {
+            background(.ultraThinMaterial, in: shape)
+        }
+    }
+
+    /// The glass button style on iOS 26; the bordered style before that.
+    @ViewBuilder
+    func rhythmGlassButtonStyle() -> some View {
+        if #available(iOS 26.0, *) {
+            buttonStyle(.glass)
+        } else {
+            buttonStyle(.bordered)
+        }
+    }
+
+    /// The prominent glass button style on iOS 26; the prominent bordered style before that.
+    @ViewBuilder
+    func rhythmGlassProminentButtonStyle() -> some View {
+        if #available(iOS 26.0, *) {
+            buttonStyle(.glassProminent)
+        } else {
+            buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+// MARK: - iOS 18 effects with iOS 17 fallbacks
+
+extension View {
+    /// The "breathe" symbol effect on iOS 18; a pulse before that.
+    @ViewBuilder
+    func rhythmBreatheSymbol(isActive: Bool) -> some View {
+        if #available(iOS 18.0, *) {
+            symbolEffect(.breathe, isActive: isActive)
+        } else {
+            symbolEffect(.pulse, isActive: isActive)
+        }
+    }
+
+    /// The zoom transition into a presented view on iOS 18; the normal presentation before that.
+    @ViewBuilder
+    func rhythmZoomTransition<ID: Hashable>(sourceID: ID, in namespace: Namespace.ID) -> some View {
+        if #available(iOS 18.0, *) {
+            navigationTransition(.zoom(sourceID: sourceID, in: namespace))
+        } else {
+            self
+        }
+    }
+
+    /// The source of that zoom transition on iOS 18; unchanged before that.
+    @ViewBuilder
+    func rhythmZoomSource<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View {
+        if #available(iOS 18.0, *) {
+            matchedTransitionSource(id: id, in: namespace)
+        } else {
+            self
+        }
+    }
+}
+
+extension Color {
+    /// `Color.mix(with:by:)` on iOS 18; a straight RGB blend before that.
+    func rhythmMix(with other: Color, by fraction: Double) -> Color {
+        if #available(iOS 18.0, *) {
+            return mix(with: other, by: fraction)
+        }
+        var a: (r: CGFloat, g: CGFloat, b: CGFloat, o: CGFloat) = (0, 0, 0, 0)
+        var b: (r: CGFloat, g: CGFloat, b: CGFloat, o: CGFloat) = (0, 0, 0, 0)
+        UIColor(self).getRed(&a.r, green: &a.g, blue: &a.b, alpha: &a.o)
+        UIColor(other).getRed(&b.r, green: &b.g, blue: &b.b, alpha: &b.o)
+        let t = CGFloat(min(max(fraction, 0), 1))
+        return Color(.sRGB,
+                     red: Double(a.r + (b.r - a.r) * t), green: Double(a.g + (b.g - a.g) * t),
+                     blue: Double(a.b + (b.b - a.b) * t), opacity: Double(a.o + (b.o - a.o) * t))
+    }
+}

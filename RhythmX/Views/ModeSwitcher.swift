@@ -23,7 +23,7 @@ struct ModeSwitcher: View {
         .padding(compact ? 3 : 2)
         .background {
             if compact {
-                Capsule().fill(Color.clear).glassEffect(.regular, in: Capsule())
+                Capsule().fill(Color.clear).rhythmGlass(in: Capsule())
             } else {
                 RoundedRectangle(cornerRadius: DS.Radius.button, style: .continuous)
                     .fill(Color(UIColor.tertiarySystemFill))

@@ -33,10 +33,11 @@ final class FixedPhaseColorTests: XCTestCase {
     }
 
     private func components(_ color: Color, dark: Bool) -> [Int] {
-        let resolved = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: dark ? .dark : .light))
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        resolved.getRed(&r, green: &g, blue: &b, alpha: &a)
-        return [r, g, b].map { Int(($0 * 255).rounded()) }
+        // Resolve through SwiftUI: on iOS 17 `UIColor(color)` freezes a dynamic colour to its light value.
+        var environment = EnvironmentValues()
+        environment.colorScheme = dark ? .dark : .light
+        let resolved = color.resolve(in: environment)
+        return [resolved.red, resolved.green, resolved.blue].map { Int(($0 * 255).rounded()) }
     }
 
     private func both(_ color: Color) -> [[Int]] { [components(color, dark: false), components(color, dark: true)] }
