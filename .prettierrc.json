@@ -1,0 +1,6 @@
+{
+  "printWidth": 100,
+  "tabWidth": 2,
+  "proseWrap": "preserve",
+  "overrides": [{ "files": "*.md", "options": { "proseWrap": "preserve" } }]
+}

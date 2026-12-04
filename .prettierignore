@@ -1,0 +1,9 @@
+# Prettier covers Markdown, JSON and YAML only. Swift is handled by swift-format and SwiftLint.
+*.swift
+*.xcodeproj
+*.xcassets
+*.xcstrings
+DerivedData
+docs
+node_modules
+.swiftlint.baseline.json
