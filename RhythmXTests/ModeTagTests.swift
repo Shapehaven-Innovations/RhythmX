@@ -54,6 +54,15 @@ final class ModeTagTests: XCTestCase {
         XCTAssertEqual(TagLibrary.tags[.skin], [])
     }
 
+    func testSymptomLibraryEndsWithFlowWhichTakesALevel() {
+        let symptoms = TagLibrary.tags[.symptom] ?? []
+        XCTAssertEqual(symptoms.last, "Flow", "added last so the Quick Log card fallback stays the same")
+        XCTAssertEqual(symptoms.first, "Cramps")
+        XCTAssertEqual(symptoms.filter { $0 == "Flow" }.count, 1)
+        XCTAssertTrue(TagFormLogic.supportsIntensity(TagPick(category: .symptom, value: "Flow")),
+                      "Flow takes Light, Medium or Heavy like every symptom")
+    }
+
     func testRawValuesForSkinAndIntimacy() {
         XCTAssertEqual(TagCategory.skin.rawValue, "Skin")
         XCTAssertEqual(TagCategory.intimacy.rawValue, "Intimacy")
