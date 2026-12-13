@@ -688,77 +688,21 @@ final class HealthMappingTests: XCTestCase {
         XCTAssertEqual(fake.sample(on: day(2))?.level, .light)
     }
 
-    // MARK: - Spotting
-
-    private func spotting(_ id: String, on date: Date, mode: TrackingMode = .cycle, tags: String = "Symptom:Spotting") -> Event {
-        Event(id: id, eventType: .follicular, date: date, note: "", tags: tags, mode: mode)
-    }
-
-    func testSpottingDaysOneEntryPerTaggedDay() {
-        let live = [
-            spotting("a", on: day(10, hour: 8)),
-            spotting("b", on: day(10, hour: 20), tags: "Mood:Calm, Symptom:Spotting"),
-            spotting("c", on: day(12)),
-            spotting("meno", on: day(14), mode: .menopause),
-            spotting("other", on: day(16), tags: "Intimacy:Spotting After Sex"),
-        ]
-        let archived = [block([spotting("old", on: day(-5))]),
-                        block([spotting("oldMeno", on: day(-8))], mode: .menopause)]
-
-        let days = HealthMapping.spottingDays(from: live, archivedBlocks: archived, calendar: calendar)
-
-        XCTAssertEqual(days.map(\.start), [day(-5), day(10), day(12)],
-                       "live and archived cycle days, once each; Menopause and other tags never count")
-        XCTAssertEqual(days.map(\.dayKey), [day(-5), day(10), day(12)].map { FertileWindow.dayKey($0, calendar: calendar) })
-        for entry in days {
-            XCTAssertEqual(entry.end, calendar.date(byAdding: .day, value: 1, to: entry.start)!.addingTimeInterval(-1))
-        }
-    }
-
-    func testSpottingIsWrittenOnceAndRemovedWhenUntagged() async throws {
+    func testAdoptedSampleWithAnOutdatedLevelIsRewritten() async throws {
         let fake = FakeHealthStore()
-        let sync = makeSync(fake)
-        let spots = [spotting("a", on: day(10)), spotting("b", on: day(10, hour: 9)), spotting("c", on: day(12))]
+        // An earlier install wrote day 0 as Light; the log now says Heavy. The other days already match.
+        let old = UUID()
+        fake.samples = [FakeHealthStore.Sample(id: old, start: day(0), isOwn: true, isCycleStart: true, level: .light)]
+            + (1..<5).map { FakeHealthStore.Sample(id: UUID(), start: day($0), isOwn: true, isCycleStart: false) }
+        let sync = makeSync(fake)   // a fresh record, as after a reinstall or on a new device
 
-        try await sync.writePeriodDays(from: cycle + spots, archivedBlocks: [])
-        XCTAssertEqual(fake.savedSpottingDays, [day(10), day(12)])
-        XCTAssertEqual(fake.savedDays.count, 5, "period days are written as before")
+        try await sync.writePeriodDays(from: flowCycle([0: .heavy]), archivedBlocks: [])
 
-        try await sync.writePeriodDays(from: cycle + spots, archivedBlocks: [])
-        XCTAssertEqual(fake.savedSpottingDays.count, 2, "a spotting day already in Health is not written again")
-
-        try await sync.writePeriodDays(from: cycle + Array(spots.prefix(2)), archivedBlocks: [])
-        XCTAssertEqual(fake.spottingSamples.map(\.start), [day(10)], "the untagged day left Health")
-        XCTAssertEqual(fake.spottingDeleteRequests.count, 1)
-        XCTAssertEqual(sync.writtenSpottingDayKeys, [FertileWindow.dayKey(day(10), calendar: calendar)])
-
-        try await sync.writePeriodDays(from: cycle + Array(spots.prefix(2)), archivedBlocks: [])
-        XCTAssertEqual(fake.spottingDeleteRequests.count, 1, "a removed day is deleted once")
-        XCTAssertEqual(fake.savedSpottingDays.count, 2)
-        XCTAssertTrue(fake.deleteRequests.isEmpty, "flow samples are untouched")
-    }
-
-    func testOwnSpottingFromAnEarlierInstallIsAdopted() async throws {
-        let fake = FakeHealthStore()
-        fake.spottingSamples = [.init(id: UUID(), start: day(10), isOwn: true)]
-        let sync = makeSync(fake)
-
-        try await sync.writePeriodDays(from: [spotting("a", on: day(10))], archivedBlocks: [])
-
-        XCTAssertTrue(fake.savedSpottingDays.isEmpty, "the sample already in Health is adopted, not saved twice")
-        XCTAssertEqual(sync.writtenSpottingDayKeys, [FertileWindow.dayKey(day(10), calendar: calendar)])
-    }
-
-    func testDeniedSpottingPermissionKeepsFlowSyncing() async throws {
-        let fake = FakeHealthStore()
-        fake.spottingAuthorized = false
-        let sync = makeSync(fake)
-
-        try await sync.writePeriodDays(from: cycle + [spotting("a", on: day(10))], archivedBlocks: [])
-
-        XCTAssertEqual(fake.savedDays.count, 5, "period days are still written")
-        XCTAssertTrue(fake.savedSpottingDays.isEmpty)
-        XCTAssertTrue(sync.writtenSpottingDayKeys.isEmpty)
+        XCTAssertEqual(fake.deleteRequests, [[old]], "the adopted sample with the old level is taken back")
+        XCTAssertEqual(fake.savedDays, [day(0)], "only that day is written again")
+        XCTAssertEqual(fake.sample(on: day(0))?.level, .heavy)
+        XCTAssertEqual(fake.sample(on: day(0))?.isCycleStart, true)
+        XCTAssertEqual(fake.samples.filter { $0.start == day(0) }.count, 1, "replaced, not added")
     }
 }
 
@@ -791,16 +735,11 @@ final class FakeHealthStore: HealthStoring {
     var temperatures: [(Date, Double)] = []
     var sleep: [(Date, Date)] = []
     var temperatureQueriesSince: [Date] = []
-    var spottingAuthorized = true
-    var savedSpottingDays: [Date] = []
-    var spottingSamples: [Sample] = []
-    var spottingDeleteRequests: [Set<UUID>] = []
 
     var ownSampleDays: [Date] { samples.filter(\.isOwn).map(\.start).sorted() }
     func sample(on day: Date) -> Sample? { samples.first { $0.isOwn && $0.start == day } }
 
     var canWriteFlow: Bool { writeAuthorized }
-    var canWriteSpotting: Bool { spottingAuthorized }
 
     func requestAuthorization(write: Bool, readTemperature: Bool, readSleep: Bool) async throws {
         authorizationRequests.append(AuthorizationRequest(write: write, readTemperature: readTemperature, readSleep: readSleep))
@@ -843,29 +782,6 @@ final class FakeHealthStore: HealthStoring {
         samples.removeAll { $0.isOwn && ids.contains($0.id) }
         lastDeletedCount = before - samples.count
         return before - samples.count
-    }
-
-    func saveSpottingDays(_ days: [HealthMapping.SpottingDay]) async throws -> [String: UUID] {
-        savedSpottingDays.append(contentsOf: days.map(\.start))
-        var ids: [String: UUID] = [:]
-        for day in days {
-            let id = UUID()
-            spottingSamples.append(Sample(id: id, start: day.start, isOwn: true))
-            ids[day.dayKey] = id
-        }
-        return ids
-    }
-
-    func ownSpottingSamples(start: Date, end: Date) async throws -> [HealthMapping.OwnFlowSample] {
-        spottingSamples.filter { $0.isOwn && $0.start >= start && $0.start < end }
-            .map { HealthMapping.OwnFlowSample(id: $0.id, start: $0.start, isCycleStart: nil) }
-    }
-
-    func deleteSpottingSamples(ids: Set<UUID>) async throws -> Int {
-        spottingDeleteRequests.append(ids)
-        let before = spottingSamples.count
-        spottingSamples.removeAll { $0.isOwn && ids.contains($0.id) }
-        return before - spottingSamples.count
     }
 
     func temperatureSamples(since: Date) async throws -> [(Date, Double)] {
