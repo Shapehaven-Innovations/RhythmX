@@ -81,7 +81,7 @@ final class TagSheetLogicTests: XCTestCase {
 
     func testSearchCoversEveryCategoryAndOffersNoCustomTagWhenSomethingMatches() {
         let outcome = TagFormLogic.searchOutcome("fl", mode: .cycle)
-        XCTAssertEqual(outcome.groups.map(\.category), [.other, .menopause])
+        XCTAssertEqual(outcome.groups.map(\.category), [.symptom, .other, .menopause])
         XCTAssertNil(outcome.customValue)
     }
 

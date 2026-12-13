@@ -718,7 +718,7 @@ final class FakeHealthStore: HealthStoring {
         let start: Date
         let isOwn: Bool
         var isCycleStart: Bool? = nil
-        var level: TagIntensity? = nil
+        var level: TagIntensity?
     }
 
     var isAvailable: Bool = true
