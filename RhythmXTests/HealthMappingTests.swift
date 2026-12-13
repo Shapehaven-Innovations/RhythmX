@@ -591,6 +591,119 @@ final class HealthMappingTests: XCTestCase {
         XCTAssertEqual(sync.temperature(on: day(4, hour: 15)), 97.8)
         XCTAssertNil(sync.temperature(on: day(5)))
     }
+
+    // MARK: - Flow level
+
+    /// The generated cycle with a Symptom:Flow level on the menstrual event of each listed day offset.
+    private func flowCycle(_ levels: [Int: TagIntensity]) -> [Event] {
+        self.cycle.map { e -> Event in
+            guard let level = levels.first(where: { calendar.isDate(e.date, inSameDayAs: day($0.key)) })?.value else { return e }
+            var copy = e
+            copy.tags = HealthMapping.flowTag
+            copy.setIntensity(level, for: HealthMapping.flowTag)
+            return copy
+        }
+    }
+
+    func testFlowLevelsMapByNameToHealthValues() {
+        // Health raw values: unspecified 1, light 2, medium 3, heavy 4, none 5.
+        XCTAssertEqual(HealthMapping.healthFlowValue(for: TagIntensity(rawValue: 1)), 2, "Light")
+        XCTAssertEqual(HealthMapping.healthFlowValue(for: TagIntensity(rawValue: 2)), 3, "Medium")
+        XCTAssertEqual(HealthMapping.healthFlowValue(for: TagIntensity(rawValue: 3)), 4, "Heavy")
+        XCTAssertEqual(HealthMapping.healthFlowValue(for: nil), 1, "no level is unspecified")
+
+        XCTAssertEqual(HealthMapping.level(forHealthFlowValue: 2), .light)
+        XCTAssertEqual(HealthMapping.level(forHealthFlowValue: 3), .medium)
+        XCTAssertEqual(HealthMapping.level(forHealthFlowValue: 4), .heavy)
+        XCTAssertNil(HealthMapping.level(forHealthFlowValue: 1))
+        XCTAssertNil(HealthMapping.level(forHealthFlowValue: 5))
+    }
+
+    func testFlowSamplesCarryTheHighestLevelOfTheDay() {
+        let tagged = flowCycle([0: .medium, 1: .light])
+        // The level may sit on another event of the same day; the higher one wins.
+        let carrier = Event(id: "carrier", eventType: .follicular, date: day(1, hour: 10), note: "",
+                            tags: HealthMapping.flowTag, mode: .cycle, tagIntensity: [HealthMapping.flowTag: 3])
+        let menopause = Event(id: "meno", eventType: .luteal, date: day(2, hour: 10), note: "",
+                              tags: HealthMapping.flowTag, mode: .menopause, tagIntensity: [HealthMapping.flowTag: 3])
+        let expected: [TagIntensity?] = [.medium, .heavy, nil, nil, nil]
+
+        let live = HealthMapping.flowSamples(from: tagged + [carrier, menopause], calendar: calendar)
+        XCTAssertEqual(live.map(\.level), expected, "a Menopause event's level never counts")
+        XCTAssertEqual(live.count, 5, "the carrier is not a period day")
+
+        let archived = HealthMapping.flowSamples(from: [], archivedBlocks: [block(tagged + [carrier, menopause])],
+                                                 calendar: calendar)
+        XCTAssertEqual(archived.map(\.level), expected, "archived days keep their level")
+    }
+
+    func testFlowLevelIsWrittenAndALevelChangeRewritesTheDay() async throws {
+        let fake = FakeHealthStore()
+        let sync = makeSync(fake)
+        try await sync.writePeriodDays(from: flowCycle([0: .medium]), archivedBlocks: [])
+        XCTAssertEqual(fake.sample(on: day(0))?.level, .medium)
+        XCTAssertNil(fake.sample(on: day(1))?.level, "no level is written as unspecified")
+        XCTAssertEqual(fake.savedDays.count, 5)
+
+        try await sync.writePeriodDays(from: flowCycle([0: .heavy]), archivedBlocks: [])
+        XCTAssertEqual(fake.sample(on: day(0))?.level, .heavy)
+        XCTAssertEqual(fake.sample(on: day(0))?.isCycleStart, true)
+        XCTAssertEqual(fake.samples.filter { $0.start == day(0) }.count, 1, "replaced, not added")
+        XCTAssertEqual(fake.savedDays.count, 6, "only the changed day is written again")
+        XCTAssertEqual(fake.deleteRequests.count, 1)
+
+        try await sync.writePeriodDays(from: flowCycle([0: .heavy]), archivedBlocks: [])
+        XCTAssertEqual(fake.savedDays.count, 6, "nothing changed, nothing is rewritten")
+
+        try await sync.writePeriodDays(from: cycle, archivedBlocks: [])
+        XCTAssertNil(fake.sample(on: day(0))?.level, "the level was removed, so the day is unspecified again")
+        XCTAssertEqual(fake.savedDays.count, 7)
+    }
+
+    func testRecordWithoutALevelIsNotRewritten() async throws {
+        let fake = FakeHealthStore()
+        let defaults = freshDefaults()
+        // A record written before levels were kept: IDs and the cycle-start flag only.
+        var record: [String: Any] = [:]
+        var ids: [Date: UUID] = [:]
+        for n in 0..<5 {
+            let id = UUID()
+            ids[day(n)] = id
+            fake.samples.append(.init(id: id, start: day(n), isOwn: true, isCycleStart: n == 0))
+            let entry: [String: Any] = ["ids": [id.uuidString], "isCycleStart": n == 0]
+            record[FertileWindow.dayKey(day(n), calendar: calendar)] = entry
+        }
+        let data = try JSONSerialization.data(withJSONObject: record)
+        defaults.set(data, forKey: HealthSync.writtenRecordsKey)
+        let sync = makeSync(fake, defaults: defaults)
+
+        try await sync.writePeriodDays(from: cycle, archivedBlocks: [])
+        XCTAssertTrue(fake.savedDays.isEmpty, "a missing level reads as unspecified, which is what Health holds")
+        XCTAssertTrue(fake.deleteRequests.isEmpty)
+
+        try await sync.writePeriodDays(from: flowCycle([2: .light]), archivedBlocks: [])
+        let day2 = try XCTUnwrap(ids[day(2)])
+        XCTAssertEqual(fake.deleteRequests, [[day2]], "only the day whose level changed")
+        XCTAssertEqual(fake.savedDays, [day(2)])
+        XCTAssertEqual(fake.sample(on: day(2))?.level, .light)
+    }
+
+    func testAdoptedSampleWithAnOutdatedLevelIsRewritten() async throws {
+        let fake = FakeHealthStore()
+        // An earlier install wrote day 0 as Light; the log now says Heavy. The other days already match.
+        let old = UUID()
+        fake.samples = [FakeHealthStore.Sample(id: old, start: day(0), isOwn: true, isCycleStart: true, level: .light)]
+            + (1..<5).map { FakeHealthStore.Sample(id: UUID(), start: day($0), isOwn: true, isCycleStart: false) }
+        let sync = makeSync(fake)   // a fresh record, as after a reinstall or on a new device
+
+        try await sync.writePeriodDays(from: flowCycle([0: .heavy]), archivedBlocks: [])
+
+        XCTAssertEqual(fake.deleteRequests, [[old]], "the adopted sample with the old level is taken back")
+        XCTAssertEqual(fake.savedDays, [day(0)], "only that day is written again")
+        XCTAssertEqual(fake.sample(on: day(0))?.level, .heavy)
+        XCTAssertEqual(fake.sample(on: day(0))?.isCycleStart, true)
+        XCTAssertEqual(fake.samples.filter { $0.start == day(0) }.count, 1, "replaced, not added")
+    }
 }
 
 // MARK: - Fake store
@@ -605,6 +718,7 @@ final class FakeHealthStore: HealthStoring {
         let start: Date
         let isOwn: Bool
         var isCycleStart: Bool? = nil
+        var level: TagIntensity?
     }
 
     var isAvailable: Bool = true
@@ -641,7 +755,7 @@ final class FakeHealthStore: HealthStoring {
         var ids: [String: UUID] = [:]
         for day in days {
             let id = UUID()
-            samples.append(Sample(id: id, start: day.start, isOwn: true, isCycleStart: day.isCycleStart))
+            samples.append(Sample(id: id, start: day.start, isOwn: true, isCycleStart: day.isCycleStart, level: day.level))
             ids[day.dayKey] = id
         }
         return ids
@@ -654,7 +768,7 @@ final class FakeHealthStore: HealthStoring {
             throw Failure()
         }
         return samples.filter { $0.isOwn && $0.start >= start && $0.start < end }
-            .map { HealthMapping.OwnFlowSample(id: $0.id, start: $0.start, isCycleStart: $0.isCycleStart) }
+            .map { HealthMapping.OwnFlowSample(id: $0.id, start: $0.start, isCycleStart: $0.isCycleStart, level: $0.level) }
     }
 
     /// Like HealthKit: only this app's samples can go.

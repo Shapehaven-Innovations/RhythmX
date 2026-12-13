@@ -1,8 +1,8 @@
 //  HealthSync.swift
-//  Apple Health, opt in per type. Writes period days as menstrual flow; reads basal temperature and sleep
-//  for the Planning chart, the tag form note and the Menopause view. Everything stays on the device: the
-//  real store is HKHealthStore behind `HealthStoring`, so the mapping and the write bookkeeping are testable
-//  with a fake. Imported values are never copied into events.
+//  Apple Health, opt in per type. Writes period days as menstrual flow (with the Symptom:Flow level); reads
+//  basal temperature and sleep for the Planning chart, the tag form note and the Menopause view. Everything
+//  stays on the device: the real store is HKHealthStore behind `HealthStoring`, so the mapping and the write
+//  bookkeeping are testable with a fake. Imported values are never copied into events.
 
 import Foundation
 import Combine
@@ -19,7 +19,12 @@ enum HealthMapping {
         let isCycleStart: Bool
         /// "yyyy-MM-dd" of the day, the key the written-day record uses.
         let dayKey: String
+        /// The highest Symptom:Flow level logged that day; nil is written as "unspecified".
+        var level: TagIntensity?
     }
+
+    /// The tag whose level is sent to Health as the flow level.
+    static let flowTag = "Symptom:Flow"
 
     /// A menstrual flow sample this app saved, as Health returns it (possibly from an earlier install).
     /// `isCycleStart` is nil when the sample carries no cycle-start flag.
@@ -27,6 +32,8 @@ enum HealthMapping {
         let id: UUID
         let start: Date
         let isCycleStart: Bool?
+        /// The flow level the sample carries; nil for "unspecified".
+        var level: TagIntensity?
     }
 
     /// How far a sample's start may sit from local midnight and still belong to that day: a sample saved in
@@ -61,17 +68,68 @@ enum HealthMapping {
         return flowSamples(from: events + archived, calendar: calendar)
     }
 
+    /// Each day's flow level is the highest Symptom:Flow level on any non-Menopause event of that day, since
+    /// the tag may sit on a different event than the menstrual one.
     static func flowSamples(from events: [Event], calendar: Calendar = .current) -> [FlowDay] {
-        let days = Set(events
-            .filter { $0.eventType == .menstrual && $0.effectiveMode != .menopause }
+        let cycleEvents = events.filter { $0.effectiveMode != .menopause }
+        let days = Set(cycleEvents
+            .filter { $0.eventType == .menstrual }
             .map { calendar.startOfDay(for: $0.date) })
+        var levels: [Date: TagIntensity] = [:]
+        for event in cycleEvents {
+            guard let level = event.intensity(for: flowTag) else { continue }
+            let day = calendar.startOfDay(for: event.date)
+            levels[day] = max(levels[day] ?? level, level)
+        }
         return days.sorted().compactMap { day in
             guard let next = calendar.date(byAdding: .day, value: 1, to: day),
                   let previous = calendar.date(byAdding: .day, value: -1, to: day) else { return nil }
             return FlowDay(start: day,
                            end: next.addingTimeInterval(-1),
                            isCycleStart: !days.contains(previous),
-                           dayKey: FertileWindow.dayKey(day, calendar: calendar))
+                           dayKey: FertileWindow.dayKey(day, calendar: calendar),
+                           level: levels[day])
+        }
+    }
+
+    /// The Health menstrual flow value for a level, matched by name (Health's raw values are not the app's):
+    /// light, medium or heavy, and "unspecified" when no level was logged. iOS 18 renamed the value type; the
+    /// raw values are the same in both.
+    static func healthFlowValue(for level: TagIntensity?) -> Int {
+        if #available(iOS 18.0, *) {
+            switch level {
+            case .light?:  return HKCategoryValueVaginalBleeding.light.rawValue
+            case .medium?: return HKCategoryValueVaginalBleeding.medium.rawValue
+            case .heavy?:  return HKCategoryValueVaginalBleeding.heavy.rawValue
+            case nil:      return HKCategoryValueVaginalBleeding.unspecified.rawValue
+            }
+        } else {
+            switch level {
+            case .light?:  return HKCategoryValueMenstrualFlow.light.rawValue
+            case .medium?: return HKCategoryValueMenstrualFlow.medium.rawValue
+            case .heavy?:  return HKCategoryValueMenstrualFlow.heavy.rawValue
+            case nil:      return HKCategoryValueMenstrualFlow.unspecified.rawValue
+            }
+        }
+    }
+
+    /// The level a Health menstrual flow value stands for, matched by name; nil for "unspecified", "none" or
+    /// anything unknown.
+    static func level(forHealthFlowValue value: Int) -> TagIntensity? {
+        if #available(iOS 18.0, *) {
+            switch HKCategoryValueVaginalBleeding(rawValue: value) {
+            case .light?:  return .light
+            case .medium?: return .medium
+            case .heavy?:  return .heavy
+            default:       return nil
+            }
+        } else {
+            switch HKCategoryValueMenstrualFlow(rawValue: value) {
+            case .light?:  return .light
+            case .medium?: return .medium
+            case .heavy?:  return .heavy
+            default:       return nil
+            }
         }
     }
 
@@ -158,17 +216,10 @@ final class HealthKitStore: HealthStoring {
 
     func saveFlowDays(_ days: [HealthMapping.FlowDay]) async throws -> [String: UUID] {
         guard !days.isEmpty else { return [:] }
-        // The app records no flow intensity, so every day is "unspecified". iOS 18 renamed the value type;
-        // `unspecified` is the same raw value in both.
-        let unspecifiedFlow: Int
-        if #available(iOS 18.0, *) {
-            unspecifiedFlow = HKCategoryValueVaginalBleeding.unspecified.rawValue
-        } else {
-            unspecifiedFlow = HKCategoryValueMenstrualFlow.unspecified.rawValue
-        }
+        // The day's Symptom:Flow level, or "unspecified" when none was logged.
         let samples = days.map { day in
             (day.dayKey, HKCategorySample(type: Self.flowType,
-                                          value: unspecifiedFlow,
+                                          value: HealthMapping.healthFlowValue(for: day.level),
                                           start: day.start, end: day.end,
                                           metadata: [HKMetadataKeyMenstrualCycleStart: day.isCycleStart]))
         }
@@ -183,8 +234,10 @@ final class HealthKitStore: HealthStoring {
         ])
         return try await samples(of: Self.flowType, predicate: predicate).map { sample in
             let flag = sample.metadata?[HKMetadataKeyMenstrualCycleStart]
+            let level = (sample as? HKCategorySample).flatMap { HealthMapping.level(forHealthFlowValue: $0.value) }
             return HealthMapping.OwnFlowSample(id: sample.uuid, start: sample.startDate,
-                                               isCycleStart: (flag as? NSNumber)?.boolValue ?? (flag as? Bool))
+                                               isCycleStart: (flag as? NSNumber)?.boolValue ?? (flag as? Bool),
+                                               level: level)
         }
     }
 
@@ -254,6 +307,9 @@ final class HealthSync: ObservableObject {
         var ids: [String]
         /// Nil for days recorded before the flag was kept; filled in with the current value on the next sync.
         var isCycleStart: Bool?
+        /// The flow level the samples carry. Nil means "unspecified", which is also what every day recorded
+        /// before levels were kept was written with, so those days are not rewritten.
+        var level: TagIntensity?
     }
 
     /// Basal temperatures read from Health, one per day. Shown on the Planning chart and offered in the tag
@@ -339,10 +395,11 @@ final class HealthSync: ObservableObject {
         }
 
         // 2. Take back days that stopped being period days, and days whose cycle-start flag changed (an earlier
-        //    day joined the run, or the first day went); those are saved again below with the new flag.
+        //    day joined the run, or the first day went) or whose flow level changed; those are saved again below
+        //    with the new values.
         let toDelete = written.keys.filter { key in
             guard let day = desired[key] else { return true }
-            return written[key]?.isCycleStart != day.isCycleStart
+            return written[key]?.isCycleStart != day.isCycleStart || written[key]?.level != day.level
         }.sorted()
         var rewritable = Set<String>()
         if !toDelete.isEmpty {
@@ -367,7 +424,8 @@ final class HealthSync: ObservableObject {
                 let ids = try await store.saveFlowDays(pending)
                 for day in pending {
                     written[day.dayKey] = WrittenDay(ids: ids[day.dayKey].map { [$0.uuidString] } ?? [],
-                                                     isCycleStart: day.isCycleStart)
+                                                     isCycleStart: day.isCycleStart,
+                                                     level: day.level)
                 }
                 saveWritten(written)
             } catch {
@@ -379,7 +437,7 @@ final class HealthSync: ObservableObject {
 
     /// This app's samples already in Health for `days`, each by the day it starts nearest to (within the
     /// 14-hour window). Samples already in the record are skipped. A day whose samples disagree on the
-    /// cycle-start flag, or carry the wrong one, is recorded so that step 2 rewrites it.
+    /// cycle-start flag or the flow level, or carry the wrong one, is recorded so that step 2 rewrites it.
     private func adoptOwnSamples(for days: [HealthMapping.FlowDay],
                                  written: [String: WrittenDay]) async throws -> [String: WrittenDay] {
         guard let first = days.first?.start, let last = days.last?.start else { return [:] }
@@ -392,9 +450,11 @@ final class HealthSync: ObservableObject {
         var adopted: [String: WrittenDay] = [:]
         for sample in found where !known.contains(sample.id.uuidString) {
             guard let start = HealthMapping.nearestDay(to: sample.start, in: starts), let day = byStart[start] else { continue }
-            var entry = adopted[day.dayKey] ?? WrittenDay(ids: [], isCycleStart: sample.isCycleStart)
+            var entry = adopted[day.dayKey] ?? WrittenDay(ids: [], isCycleStart: sample.isCycleStart, level: sample.level)
             entry.ids.append(sample.id.uuidString)
-            if entry.isCycleStart != sample.isCycleStart { entry.isCycleStart = !day.isCycleStart }
+            if entry.isCycleStart != sample.isCycleStart || entry.level != sample.level {
+                entry.isCycleStart = !day.isCycleStart
+            }
             adopted[day.dayKey] = entry
         }
         return adopted

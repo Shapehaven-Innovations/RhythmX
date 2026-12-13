@@ -6,7 +6,7 @@ enum TagLibrary {
     static let tags: [TagCategory: [String]] = [
         .symptom: [
             "Cramps", "Bloating", "Headache", "Fatigue", "Back Pain",
-            "Nausea", "Breast Tenderness", "Pelvic Pain", "Spotting"
+            "Nausea", "Breast Tenderness", "Pelvic Pain", "Spotting", "Flow"
         ],
         .mood: [
             "Irritable", "Anxious", "Happy", "Low Energy", "Focused",
