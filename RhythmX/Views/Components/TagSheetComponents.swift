@@ -268,6 +268,8 @@ struct SheetChip: View {
 struct RoundGlyphButton: View {
     let label: String
     let symbol: String
+    /// What VoiceOver reads when the visible label is too short on its own ("Low basal temperature").
+    var spokenLabel: String?
     let isSelected: Bool
     var isLogged: Bool = false
     var diameter: CGFloat = 78
@@ -310,7 +312,7 @@ struct RoundGlyphButton: View {
         .buttonStyle(.plain)
         .disabled(isLogged)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
+        .accessibilityLabel(spokenLabel ?? label)
         .accessibilityValue(isLogged ? "Already logged for this day" : (isSelected ? "Picked" : ""))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }

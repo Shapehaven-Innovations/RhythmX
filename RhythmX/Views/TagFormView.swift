@@ -7,8 +7,8 @@
 //  The Add Tags sheet. A glass close button, the title with the day, cycle day and phase (tap it to log
 //  another day), then one search over every category, the "For your <phase> phase" row
 //  (Smart Tags from past cycles plus the phase picks), Recent, the category strip and the category's body:
-//  Symptom rows with a three-step moon strength (crescent light, half medium, full heavy), the Mood glyph
-//  grid, the Planning ovulation test strip with its info circle and two toggles, the Basal Temp entry with
+//  Symptom rows with a three-step moon strength (crescent light, half medium, full heavy), the glyph grids
+//  (Mood, Dietary, Exercise, Medication, Cervical Mucus, Intimacy), the Planning ovulation test strip with its info circle and two toggles, the Basal Temp entry with
 //  the Apple Health suggestion, the Menopause counters and strength rows, and chips for the rest.
 //  Picked tags collect in the glass tray above the one "Add N Tags" button. Logging still goes through EventStore.logTag,
 //  one "Category:Value" string at a time, so stored formats and the duplicate rules are unchanged.
@@ -142,7 +142,7 @@ struct TagFormView: View {
     private var mode: TrackingMode { appSettings.trackingMode }
 
     /// The current mode's categories, in the strip. Every category is in the grid menu.
-    private var modeCategories: [TagCategory] { TagLibrary.categories(for: mode) }
+    private var modeCategories: [TagCategory] { TagLibrary.stripCategories(for: mode) }
 
     /// Every other category, reachable from the grid button.
     private var otherCategories: [TagCategory] { TagCategory.allCases.filter { !modeCategories.contains($0) } }
@@ -168,7 +168,7 @@ struct TagFormView: View {
 
     /// A normal tag already on the day cannot be logged again (`EventStore.isDuplicateTag`).
     private func isAlreadyLogged(_ pick: TagPick) -> Bool {
-        !pick.isRepeatable && loggedOnDay.contains(pick.raw)
+        !pick.isRepeatable && !TagLibrary.equivalent(pick.raw).isDisjoint(with: loggedOnDay)
     }
 
     private func storedLevel(_ raw: String) -> TagIntensity? {
@@ -199,6 +199,8 @@ struct TagFormView: View {
                 selection.setSkin(selection.contains(pick) ? nil : skin, area: skin.area)
             } else if TagFormLogic.isOvulationTest(pick) {
                 TagFormLogic.chooseOvulationTest(pick, in: &selection)
+            } else if TagFormLogic.isBasalLevel(pick) {
+                TagFormLogic.chooseBasalLevel(pick, in: &selection)
             } else if pick.isRepeatable {
                 selection.increment(pick)
             } else {
@@ -603,10 +605,10 @@ struct TagFormView: View {
 
     @ViewBuilder
     private var categoryBody: some View {
-        let rows = TagFormLogic.rows(for: category, selection: selection)
+        let rows = TagFormLogic.rows(for: category, selection: selection, mode: mode)
         switch TagFormLogic.bodyKind(for: category) {
         case .intensityRows: intensityCard(title: category.rawValue, rows: rows)
-        case .moodGrid:      moodGrid(rows)
+        case .glyphGrid:     glyphGrid(rows)
         case .planning:      planningBody(rows)
         case .basalTemp:     basalBody(rows)
         case .menopause:     menopauseBody(rows)
@@ -658,25 +660,41 @@ struct TagFormView: View {
         .frame(minHeight: 50)
     }
 
-    private func moodGrid(_ rows: [TagRow]) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicTypeSize.isAccessibilitySize ? 2 : 3)
-        return VStack(alignment: .leading, spacing: 14) {
+    private func glyphGrid(_ rows: [TagRow]) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("How do you feel?").font(.title3.weight(.semibold)).foregroundColor(DS.Color.primaryText)
+                Text(category == .mood ? "How do you feel?" : category.rawValue)
+                    .font(.title3.weight(.semibold)).foregroundColor(DS.Color.primaryText)
                     .accessibilityAddTraits(.isHeader)
                 Text("Pick any that fit. Tap again to clear.").font(.subheadline).foregroundColor(DS.Color.secondaryText)
             }
             .padding(.horizontal, DS.Spacing.md)
-            LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(rows) { row in
-                    RoundGlyphButton(label: row.pick.value, symbol: TagGlyph.symbol(for: row.pick),
-                                     isSelected: selection.contains(row.pick), isLogged: isAlreadyLogged(row.pick)) {
-                        tap(row.pick)
-                    }
+            glyphCircles(rows)
+            if category == .intimacy {
+                Text("Sex is counted together with Intercourse in Planning. The other tags add detail and are left out of reports, sharing and notifications.")
+                    .font(.footnote).foregroundColor(DS.Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, DS.Spacing.md)
+            }
+        }
+    }
+
+    /// Round buttons, three across (two at accessibility sizes). Basal levels read "Low", "Medium", "High".
+    private func glyphCircles(_ rows: [TagRow]) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top),
+                            count: dynamicTypeSize.isAccessibilitySize ? 2 : 3)
+        return LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(rows) { row in
+                let level = TagFormLogic.isBasalLevel(row.pick) ? BasalTempGraph.Level(tagValue: row.pick.value) : nil
+                let label = row.pick.value == "Elevated BBT" ? row.pick.value : level?.title ?? row.pick.value
+                RoundGlyphButton(label: label, symbol: TagGlyph.symbol(for: row.pick),
+                                 spokenLabel: level.map { "\($0.title) basal temperature" },
+                                 isSelected: selection.contains(row.pick), isLogged: isAlreadyLogged(row.pick)) {
+                    tap(row.pick)
                 }
             }
-            .padding(.horizontal, DS.Spacing.md)
         }
+        .padding(.horizontal, DS.Spacing.md)
     }
 
     private func planningBody(_ rows: [TagRow]) -> some View {
@@ -821,6 +839,11 @@ struct TagFormView: View {
 
             healthSuggestion
 
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                sectionCaption("Or pick a level")
+                glyphCircles(rows.filter { TagFormLogic.isBasalLevel($0.pick) })
+            }
+
             Text("Take it right after waking, before you get up. A rise of about 0.3 \u{00B0}F that holds for three days often follows ovulation.")
                 .font(.subheadline)
                 .foregroundColor(DS.Color.secondaryText)
@@ -828,7 +851,7 @@ struct TagFormView: View {
                 .padding(.horizontal, DS.Spacing.md)
 
             FlowLayout(spacing: DS.Spacing.sm) {
-                ForEach(rows.filter { Double($0.pick.value) == nil }) { row in chip(row.pick) }
+                ForEach(rows.filter { !TagFormLogic.isBasalLevel($0.pick) && Double($0.pick.value) == nil }) { row in chip(row.pick) }
             }
             .padding(.horizontal, DS.Spacing.md)
         }
@@ -916,9 +939,7 @@ struct TagFormView: View {
             FlowLayout(spacing: DS.Spacing.sm) {
                 ForEach(rows) { row in chip(row.pick) }
             }
-            Text(category == .intimacy
-                 ? "Sex is counted together with Intercourse in Planning. The other tags add detail and are left out of reports, sharing and notifications."
-                 : "Not here? Type it in the search to add your own.")
+            Text("Type your own tag in the search.")
                 .font(.footnote).foregroundColor(DS.Color.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -1,6 +1,6 @@
 //  PlanningInsightsView.swift
 //  Insights content for Planning mode: fertile window, likely ovulation, two-week wait,
-//  basal temperature and ovulation test results. The cards sit under the mode switcher in InsightsView.
+//  and ovulation test results. Basal temperature has its own card on Today (BasalTempCard). The cards sit under the mode switcher in InsightsView.
 
 import SwiftUI
 import Charts
@@ -29,7 +29,6 @@ struct PlanningInsightsView: View {
             } else {
                 noCycleCard
             }
-            temperatureChart(insights).cardStyle()
             testsCard(insights).cardStyle()
             Text(Self.disclaimer)
                 .font(DS.Font.micro)
@@ -144,89 +143,6 @@ struct PlanningInsightsView: View {
                 .foregroundColor(DS.Color.secondaryText)
         }
         .cardStyle()
-    }
-
-    // MARK: - Basal temperature
-
-    @ViewBuilder
-    private func temperatureChart(_ insights: PlanningInsights) -> some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            Text("Basal Temperature")
-                .font(DS.Font.sectionHeader)
-                .foregroundColor(DS.Color.primaryText)
-            Text(healthSync.importedTemperatures.isEmpty
-                 ? "Your morning temperature by day. A sustained rise usually follows ovulation."
-                 : "Your morning temperature by day, including readings from Apple Health. A sustained rise usually follows ovulation.")
-                .font(DS.Font.caption)
-                .foregroundColor(DS.Color.secondaryText)
-
-            let points = insights.temperatures
-            if points.isEmpty {
-                placeholderCard(icon: "thermometer.medium",
-                    message: "Log a Basal Temp tag with the number you measured, for example 97.8, on each day in the Calendar or the Tags tab. The chart draws from those numbers.")
-            } else {
-                let values = points.map(\.value)
-                let lower = (values.min() ?? 0) - 0.3
-                let upper = (values.max() ?? 0) + 0.3
-                let average = values.reduce(0, +) / Double(values.count)
-                Chart {
-                    ForEach(points) { point in
-                        LineMark(x: .value("Day", point.date, unit: .day), y: .value("Temperature", point.value))
-                            .foregroundStyle(DS.Color.accent)
-                            .lineStyle(StrokeStyle(lineWidth: 2))
-                            .interpolationMethod(.monotone)
-                        PointMark(x: .value("Day", point.date, unit: .day), y: .value("Temperature", point.value))
-                            .foregroundStyle(ovulationDay(point.date, insights) ? appSettings.phaseColor(for: .ovulation) : DS.Color.accent)
-                            .symbolSize(ovulationDay(point.date, insights) ? 70 : 40)
-                    }
-                    if points.count >= 2 {
-                        RuleMark(y: .value("Average", average))
-                            .foregroundStyle(DS.Color.secondaryText.opacity(0.4))
-                            .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4]))
-                    }
-                }
-                .chartYScale(domain: lower...upper)
-                .chartYAxis {
-                    AxisMarks(position: .leading) { _ in
-                        AxisValueLabel().font(.caption2)
-                        AxisGridLine()
-                    }
-                }
-                .chartXAxis {
-                    AxisMarks(values: .stride(by: .day, count: max(1, points.count / 5))) { _ in
-                        AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.caption2)
-                        AxisGridLine()
-                    }
-                }
-                .frame(height: dynamicTypeSize.isAccessibilitySize ? 220 : 150)
-                .accessibilityLabel("Basal temperature chart")
-                .accessibilityValue("\(points.count) readings, latest \(points.last.map { String(format: "%.1f", $0.value) } ?? "")")
-
-                FlowLayout(spacing: DS.Spacing.md) {
-                    HStack(spacing: DS.Spacing.xs) {
-                        Circle().fill(appSettings.phaseColor(for: .ovulation)).frame(width: 8, height: 8)
-                        Text("Likely ovulation day").font(DS.Font.micro).foregroundColor(DS.Color.secondaryText)
-                    }
-                    if points.count >= 2 {
-                        HStack(spacing: DS.Spacing.xs) {
-                            Path { path in
-                                path.move(to: CGPoint(x: 0, y: 5))
-                                path.addLine(to: CGPoint(x: 14, y: 5))
-                            }
-                            .stroke(DS.Color.secondaryText.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [4]))
-                            .frame(width: 14, height: 10)
-                            Text("Dashed = average").font(DS.Font.micro).foregroundColor(DS.Color.secondaryText)
-                        }
-                    }
-                }
-                .padding(.top, DS.Spacing.xs)
-            }
-        }
-    }
-
-    private func ovulationDay(_ date: Date, _ insights: PlanningInsights) -> Bool {
-        guard let likely = insights.likelyOvulation else { return false }
-        return Calendar.current.isDate(date, inSameDayAs: likely)
     }
 
     // MARK: - Ovulation tests

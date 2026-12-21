@@ -112,7 +112,7 @@ final class TagFormLogicTests: XCTestCase {
 
     func testSearchFindsTagsAcrossAllCategories() {
         let results = TagFormLogic.search("sweat", categories: TagCategory.allCases)
-        XCTAssertEqual(results.map(\.category), [.other, .menopause])
+        XCTAssertEqual(results.map(\.category), [.symptom, .menopause])
         XCTAssertTrue(results.allSatisfy { $0.values == ["Night Sweats"] })
     }
 

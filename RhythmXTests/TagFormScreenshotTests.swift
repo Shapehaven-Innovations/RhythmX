@@ -106,6 +106,11 @@ final class TagFormScreenshotTests: XCTestCase {
             ("tag-menopause", .menopause, .menopause, menopause, ""),
             ("tag-basal", .planning, .basalTemp, TagSelection(), ""),
             ("tag-search", .cycle, .symptom, TagSelection(), "Sore throat"),
+            ("tag-dietary", .cycle, .dietary, TagSelection(), ""),
+            ("tag-exercise", .cycle, .exercise, TagSelection(), ""),
+            ("tag-medication", .cycle, .medication, TagSelection(), ""),
+            ("tag-mucus", .cycle, .cervicalMucus, TagSelection(), ""),
+            ("tag-intimacy", .cycle, .intimacy, TagSelection(), ""),
         ]
         let pairs: [(String, String, UIUserInterfaceStyle)] = [
             ("blush-light", AppTheme.blush.id, .light),
@@ -127,6 +132,27 @@ final class TagFormScreenshotTests: XCTestCase {
                             .environmentObject(health)
                     }
                     .environment(\.auraPhase, mode == .menopause ? nil : .luteal)
+                    .environmentObject(settings)
+                try snap(root, style: style, name: "\(name)--\(suffix)", folder: folder)
+            }
+        }
+
+        // The Today temperature card: exact readings with level days, then nothing logged.
+        let readings = [97.3, 97.4, 97.2, 97.5, 97.4, 97.9, 98.0, 98.1].enumerated()
+            .map { PlanningInsights.TempPoint(date: day($0.offset - 9), value: $0.element) }
+        let levels = [BasalTempGraph.LevelPoint(date: day(-11), level: .low),
+                      BasalTempGraph.LevelPoint(date: day(-1), level: .medium),
+                      BasalTempGraph.LevelPoint(date: day(0), level: .high)]
+        let graphs = [("bbt-card", BasalTempGraph(readings: readings, levels: levels)),
+                      ("bbt-card-empty", BasalTempGraph(readings: [], levels: []))]
+        for (name, graph) in graphs {
+            for (suffix, themeID, style) in pairs {
+                settings.themeID = themeID
+                let root = BasalTempCard(graph: graph, likelyOvulation: day(-4), includesHealth: false) {}
+                    .cardStyle()
+                    .padding()
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .themedPage()
                     .environmentObject(settings)
                 try snap(root, style: style, name: "\(name)--\(suffix)", folder: folder)
             }

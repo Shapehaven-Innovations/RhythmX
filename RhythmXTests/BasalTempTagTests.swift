@@ -8,14 +8,15 @@ final class BasalTempTagTests: XCTestCase {
         XCTAssertTrue(TagCategory.allCases.contains(.basalTemp))
     }
 
-    func testLibraryHasElevatedBBT() {
-        XCTAssertEqual(TagLibrary.tags[.basalTemp], ["Elevated BBT"])
+    func testLibraryHasTheLevelsAndElevatedBBT() {
+        XCTAssertEqual(TagLibrary.tags[.basalTemp], ["Low BBT", "Medium BBT", "High BBT", "Elevated BBT"])
     }
 
     func testEveryCategoryHasLibraryTagsAndAColor() {
         for cat in TagCategory.allCases {
             // Skin tags are composite and built in the skin log, so its library list is intentionally empty.
-            if cat != .skin {
+            // Other holds custom tags only.
+            if cat != .skin && cat != .other {
                 XCTAssertFalse((TagLibrary.tags[cat] ?? []).isEmpty, "\(cat.rawValue) has no library tags")
             }
             XCTAssertNotNil(InsightsViewModel.categoryColors[cat.rawValue], "\(cat.rawValue) has no insights color")

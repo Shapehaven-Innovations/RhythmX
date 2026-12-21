@@ -6,7 +6,8 @@ enum TagLibrary {
     static let tags: [TagCategory: [String]] = [
         .symptom: [
             "Cramps", "Bloating", "Headache", "Fatigue", "Back Pain",
-            "Nausea", "Breast Tenderness", "Pelvic Pain", "Spotting", "Flow"
+            "Nausea", "Breast Tenderness", "Pelvic Pain", "Spotting",
+            "Poor Sleep", "Water Retention", "Hot Flashes", "Night Sweats", "Mild Cramping", "Flow"
         ],
         .mood: [
             "Irritable", "Anxious", "Happy", "Low Energy", "Focused",
@@ -29,12 +30,10 @@ enum TagLibrary {
             "Dry", "Sticky", "Creamy", "Egg White"
         ],
         .basalTemp: [
-            "Elevated BBT"
+            "Low BBT", "Medium BBT", "High BBT", "Elevated BBT"
         ],
-        .other: [
-            "Poor Sleep", "Water Retention", "Hot Flashes",
-            "Night Sweats", "Mild Cramping"
-        ],
+        // Custom tags only; its former library tags are under Symptom.
+        .other: [],
         .planning: [
             "Ovulation Test Negative", "Ovulation Test Faint", "Ovulation Test Positive",
             "Ovulation Test Peak", "Intercourse", "Fertility Supplement"
@@ -62,11 +61,21 @@ enum TagLibrary {
         return base + [.skin, .intimacy]
     }
 
+    /// The categories shown in the Add Tags strip: the mode's, without Other (it is in "All categories").
+    static func stripCategories(for mode: TrackingMode) -> [TagCategory] {
+        categories(for: mode).filter { $0 != .other }
+    }
+
+    /// Tags that were listed under Other before they moved to Symptom. Stored `Other:` strings are kept.
+    static let movedFromOther = ["Poor Sleep", "Water Retention", "Hot Flashes", "Night Sweats", "Mild Cramping"]
+
     /// Raw tags that mean the same event. Intimacy:Sex and Planning:Intercourse are one sex day.
     static func equivalent(_ raw: String) -> Set<String> {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pair: Set<String> = ["Intimacy:Sex", "Planning:Intercourse"]
-        return pair.contains(trimmed) ? pair : [trimmed]
+        let pairs: [Set<String>] = [["Intimacy:Sex", "Planning:Intercourse"],
+                                    ["Basal Temp:High BBT", "Basal Temp:Elevated BBT"]]
+            + movedFromOther.map { ["Other:\($0)", "Symptom:\($0)"] }
+        return pairs.first { $0.contains(trimmed) } ?? [trimmed]
     }
 
     /// Tags that may be logged more than once on the same day. Every other tag is one per day.

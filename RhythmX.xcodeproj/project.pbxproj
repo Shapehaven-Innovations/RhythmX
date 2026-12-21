@@ -34,10 +34,12 @@
 		1BCAEA28BF39E60976F8B21F /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14FAD9DE45347407AC7E36BA /* AppTheme.swift */; };
 		1CE316F7D3A3D67C6F36AC9E /* InsightTextValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9034DF78C83C18A20F96C3AA /* InsightTextValidator.swift */; };
 		1D3C5ED86AA1BE7A23110FDE /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 62F06CA79593C616C50AA596 /* SwiftUI.framework */; };
+		1E545B75BE691352DDFF13B1 /* BasalTempGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 125E00258E25C2DE392EE876 /* BasalTempGraph.swift */; };
 		1F8087C017D67E5154C040AB /* FlowLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9453D4AD1471398419DF1E5 /* FlowLayout.swift */; };
 		20F8B69EC93D2C7AA71E35F4 /* TodayHomeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 429A3CDCBF249BDFC904ACD7 /* TodayHomeTests.swift */; };
 		2172935AE494B46EB42D6F76 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 25C406DD806D77A1C20D18AE /* WidgetKit.framework */; };
 		21C58A0A5B78D0B29AE47D65 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14FAD9DE45347407AC7E36BA /* AppTheme.swift */; };
+		21C6CD18E9CE4FC6ECB4F872 /* BasalTempCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F0EA5DA521E176EB0952060 /* BasalTempCard.swift */; };
 		220CF4ECDB223936B6188E27 /* NotificationsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BDF3DAA61A86B6445F85CED /* NotificationsPage.swift */; };
 		221ACE746FC7FE588BB78C34 /* PDFPageSetupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62C30663B211400605F588C2 /* PDFPageSetupTests.swift */; };
 		2245B7E1812BF5E0EE192437 /* PastCycleCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BBB374DF18272CE381029A6 /* PastCycleCard.swift */; };
@@ -211,6 +213,7 @@
 		C39D8D1A5C4CFCDC917C7207 /* PlanningInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4741D2342097BEE268CD5DDF /* PlanningInsights.swift */; };
 		C597B66CFC1F593A4E67373A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 070446420BBAB7D83402B5F3 /* Foundation.framework */; };
 		C8A75F9EEAD97CA76B9F1874 /* TagFormLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60A959251D78EDE94100122F /* TagFormLogic.swift */; };
+		CA59C92E7FE465DB1F5CE589 /* BasalTempGraphTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBEB6D6691D142FBB291B83B /* BasalTempGraphTests.swift */; };
 		CED5549E3B33D22C93BA439C /* DailyInsightsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65EFC9FD9EB9E8F991623538 /* DailyInsightsTests.swift */; };
 		CF4B3356A1A53BC05D055A08 /* TodayHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2DE509F83CC4393179E2F37 /* TodayHeroView.swift */; };
 		D091F76FD0FF947672D2F582 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42C348EB1E3479891C7797B3 /* DesignSystem.swift */; };
@@ -226,6 +229,7 @@
 		D9D35540DDAD62B40489137D /* SkinTag.swift in Sources */ = {isa = PBXBuildFile; fileRef = A085634E5AD14FA2426C296E /* SkinTag.swift */; };
 		DA7E1D655D9ADCA898926689 /* DailyInsightTileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C45EEB5F15FE09403400866 /* DailyInsightTileView.swift */; };
 		DE6066C89341B68BD13A26AF /* InsightStreamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27719E40B587AE4D001A5D9 /* InsightStreamTests.swift */; };
+		DE9AA8C24539DD8136747803 /* TagGlyphTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDFC44890EC9E76CA053A6EE /* TagGlyphTests.swift */; };
 		DEA52115E63C2DB4C7EFCAD3 /* PhaseGuideTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E71349605B2AF8F8B913A00C /* PhaseGuideTests.swift */; };
 		DEC28F1A5F3C2F620FD4D492 /* SkinLogBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = 607977BEC7C2719352F2142F /* SkinLogBody.swift */; };
 		E0997BB9D199376D04F8D6C3 /* InsightsViewModel+Stats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 367AF7B537C68EF6B0091FFE /* InsightsViewModel+Stats.swift */; };
@@ -305,6 +309,7 @@
 		1001EAF268AEBA718BB5F6C8 /* QuickLogWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuickLogWidget.swift; sourceTree = "<group>"; };
 		10A6D27653420DA8ADFEF325 /* GreetingProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GreetingProvider.swift; path = Services/GreetingProvider.swift; sourceTree = "<group>"; };
 		1125999C6AC441245F1F0913 /* SkinScreenshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SkinScreenshotTests.swift; sourceTree = "<group>"; };
+		125E00258E25C2DE392EE876 /* BasalTempGraph.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BasalTempGraph.swift; path = Services/BasalTempGraph.swift; sourceTree = "<group>"; };
 		1266E8AC105DFB74FF3A0B31 /* CalendarMonthModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarMonthModelTests.swift; sourceTree = "<group>"; };
 		132132DC463E2868100E73A4 /* RhythmXDebugSimulator.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = RhythmXDebugSimulator.entitlements; sourceTree = "<group>"; };
 		13BD7FD863E3D2ABBE15B680 /* PhaseWidgetSnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhaseWidgetSnapshot.swift; sourceTree = "<group>"; };
@@ -410,6 +415,7 @@
 		6BC288D918D5F94C026097B9 /* TodayScreenshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TodayScreenshotTests.swift; sourceTree = "<group>"; };
 		6C35E3907455447F3B30C097 /* EntitlementTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EntitlementTests.swift; sourceTree = "<group>"; };
 		6E0048E00B83D00CB66DBB29 /* FertileWindowTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FertileWindowTests.swift; sourceTree = "<group>"; };
+		6F0EA5DA521E176EB0952060 /* BasalTempCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BasalTempCard.swift; sourceTree = "<group>"; };
 		6F84F6DD2E4531FD1BA3FD7B /* MenopauseInsightsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MenopauseInsightsView.swift; sourceTree = "<group>"; };
 		6FA6F18EFC11595E8D22DC3D /* TodayHome.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TodayHome.swift; path = Services/TodayHome.swift; sourceTree = "<group>"; };
 		71895C224E9F1C2C5EE90EF8 /* ShareNotificationsScreenshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareNotificationsScreenshotTests.swift; sourceTree = "<group>"; };
@@ -484,6 +490,7 @@
 		BAB6A5D9308DBF7847C6F690 /* PhaseCalendarView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhaseCalendarView.swift; sourceTree = "<group>"; };
 		BAE70621E110F02513CBF8A4 /* PrimaryButton.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PrimaryButton.swift; path = Components/PrimaryButton.swift; sourceTree = "<group>"; };
 		BD02724598754311FF18E3DD /* ModeGuideContent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ModeGuideContent.swift; path = Services/ModeGuideContent.swift; sourceTree = "<group>"; };
+		BDFC44890EC9E76CA053A6EE /* TagGlyphTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TagGlyphTests.swift; sourceTree = "<group>"; };
 		BE2E6CF23619F860257588A6 /* OnboardingFlow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OnboardingFlow.swift; path = Services/OnboardingFlow.swift; sourceTree = "<group>"; };
 		BF7E2F1745B161CB64BA4470 /* PatternFinder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PatternFinder.swift; path = ../Services/Insights/PatternFinder.swift; sourceTree = "<group>"; };
 		C2DB83470885AA491085C151 /* DailyInsightDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyInsightDetailView.swift; sourceTree = "<group>"; };
@@ -502,6 +509,7 @@
 		D6587E3D85B8E1609C5A740D /* NotificationSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NotificationSettings.swift; path = Services/NotificationSettings.swift; sourceTree = "<group>"; };
 		D8D7C592F9B10757DA815A38 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		DAB939DD6F84409CB5555733 /* DoctorReportBuilder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DoctorReportBuilder.swift; path = ../Services/PDF/DoctorReportBuilder.swift; sourceTree = "<group>"; };
+		DBEB6D6691D142FBB291B83B /* BasalTempGraphTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BasalTempGraphTests.swift; sourceTree = "<group>"; };
 		DDE03E154662ECF7AD5FE118 /* InsightTileStream.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = InsightTileStream.swift; path = ../Services/Insights/InsightTileStream.swift; sourceTree = "<group>"; };
 		DF9FEE3F86C40EFB16F2F559 /* CalendarMonthModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CalendarMonthModel.swift; path = Services/CalendarMonthModel.swift; sourceTree = "<group>"; };
 		E0AB50932A6815FFECE41803 /* CycleGenerator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CycleGenerator.swift; path = Services/CycleGenerator.swift; sourceTree = "<group>"; };
@@ -718,6 +726,8 @@
 				1125999C6AC441245F1F0913 /* SkinScreenshotTests.swift */,
 				1CCCE68685BF75407CD4B3C1 /* SkinTapFlowTests.swift */,
 				5ABEA49DEEA5FAD7ADE2B627 /* InsightsChartCategoryTests.swift */,
+				BDFC44890EC9E76CA053A6EE /* TagGlyphTests.swift */,
+				DBEB6D6691D142FBB291B83B /* BasalTempGraphTests.swift */,
 			);
 			path = RhythmXTests;
 			sourceTree = "<group>";
@@ -928,6 +938,7 @@
 				2BAEBBD59476428C54054659 /* QuickLogCardView.swift */,
 				C60667043CC59FD4EF3DCBA5 /* InsightRevealViews.swift */,
 				1F389F506DAB2CF3C51571D9 /* SkinTodayCard.swift */,
+				6F0EA5DA521E176EB0952060 /* BasalTempCard.swift */,
 			);
 			path = Today;
 			sourceTree = "<group>";
@@ -997,6 +1008,7 @@
 				441FBA20BFB0DF598E91B4E8 /* ShareCardModel.swift */,
 				BE2E6CF23619F860257588A6 /* OnboardingFlow.swift */,
 				1C94D2574A8E9117EF67945A /* SkinStats.swift */,
+				125E00258E25C2DE392EE876 /* BasalTempGraph.swift */,
 			);
 			name = Services;
 			sourceTree = "<group>";
@@ -1332,6 +1344,8 @@
 				7B67AC1BBB23AC91C8F2409A /* SkinInsightsView.swift in Sources */,
 				044920F6B24AEB830AA5E178 /* SkinPhaseGridView.swift in Sources */,
 				EC98489ED9A2F35A0A658678 /* SkinTodayCard.swift in Sources */,
+				1E545B75BE691352DDFF13B1 /* BasalTempGraph.swift in Sources */,
+				21C6CD18E9CE4FC6ECB4F872 /* BasalTempCard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1426,6 +1440,8 @@
 				3376CBA0CA9867E587A2CF00 /* SkinScreenshotTests.swift in Sources */,
 				BBCDFB2CD500E66CBAD959CF /* SkinTapFlowTests.swift in Sources */,
 				660370BF6B19507A8DED0EE6 /* InsightsChartCategoryTests.swift in Sources */,
+				DE9AA8C24539DD8136747803 /* TagGlyphTests.swift in Sources */,
+				CA59C92E7FE465DB1F5CE589 /* BasalTempGraphTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1470,7 +1486,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.2;
+				MARKETING_VERSION = 2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.Rhythm.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1663,7 +1679,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2;
+				MARKETING_VERSION = 2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.Rhythm;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1703,7 +1719,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2;
+				MARKETING_VERSION = 2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.Rhythm;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1770,7 +1786,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.2;
+				MARKETING_VERSION = 2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = beta.Rhythm.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
