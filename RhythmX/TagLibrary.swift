@@ -11,11 +11,13 @@ enum TagLibrary {
         ],
         .mood: [
             "Irritable", "Anxious", "Happy", "Low Energy", "Focused",
-            "Mood Swings", "Calm", "Emotional", "Motivated"
+            "Mood Swings", "Calm", "Emotional", "Motivated",
+            "Energetic", "Confident", "Angry", "Stressed", "Tired", "Sad"
         ],
         .dietary: [
             "Chocolate Craving", "Salty Craving", "Increased Appetite",
-            "Decreased Appetite", "Bloating After Eating", "Sweet Craving"
+            "Decreased Appetite", "Sweet Craving", "Carbohydrate Craving",
+            "Increased Thirst"
         ],
         .exercise: [
             "Light Walk", "Yoga", "High Intensity", "Rest Day",
