@@ -372,17 +372,17 @@ extension TagCategory {
 enum TagBodyKind: Equatable {
     /// A label and the three-step moon control per tag (Symptom).
     case intensityRows
-    /// The round glyph grid, one tap each (Mood).
-    case moodGrid
+    /// The round glyph grid, one tap each (Mood, Dietary, Exercise, Medication, Cervical Mucus, Intimacy).
+    case glyphGrid
     /// The ovulation test strip picker plus Intercourse and Fertility Supplement toggles.
     case planning
-    /// The temperature entry with the Apple Health suggestion.
+    /// The temperature entry with the Apple Health suggestion, or a Low, Medium or High circle.
     case basalTemp
     /// Counters for the repeatable tags, moon rows for the rest.
     case menopause
     /// The skin log body (face and body map, chips).
     case skin
-    /// One-tap chips (Dietary, Exercise, Medication, Cervical Mucus, Other).
+    /// One-tap chips (Other: custom tags).
     case chips
 }
 
@@ -407,13 +407,12 @@ extension TagFormLogic {
     static func bodyKind(for category: TagCategory) -> TagBodyKind {
         switch category {
         case .symptom:   return .intensityRows
-        case .mood:      return .moodGrid
         case .planning:  return .planning
         case .basalTemp: return .basalTemp
         case .menopause: return .menopause
         case .skin:      return .skin
-        case .intimacy:  return .chips
-        case .dietary, .exercise, .medication, .cervicalMucus, .other: return .chips
+        case .mood, .dietary, .exercise, .medication, .cervicalMucus, .intimacy: return .glyphGrid
+        case .other:     return .chips
         }
     }
 
@@ -436,8 +435,14 @@ extension TagFormLogic {
     }
 
     /// The category's library tags, then any custom tag of that category already picked, each with its control.
-    static func rows(for category: TagCategory, selection: TagSelection) -> [TagRow] {
+    /// Menopause mode leaves its own tags out of Symptom; Basal Temp shows Elevated BBT only when picked.
+    static func rows(for category: TagCategory, selection: TagSelection, mode: TrackingMode = .cycle) -> [TagRow] {
         var library = TagLibrary.tags[category] ?? []
+        if category == .symptom && mode == .menopause {
+            let own = Set(TagLibrary.tags[.menopause] ?? [])
+            library.removeAll(where: own.contains)
+        }
+        if category == .basalTemp { library.removeAll { $0 == "Elevated BBT" } }
         if category == .mood {
             library.sort { (moodGridOrder.firstIndex(of: $0) ?? .max) < (moodGridOrder.firstIndex(of: $1) ?? .max) }
         }
@@ -461,6 +466,17 @@ extension TagFormLogic {
     static func chooseOvulationTest(_ pick: TagPick, in selection: inout TagSelection) {
         if selection.contains(pick) { selection.remove(pick); return }
         for item in selection.items where isOvulationTest(item.pick) { selection.remove(item.pick) }
+        selection.add(pick)
+    }
+
+    static func isBasalLevel(_ pick: TagPick) -> Bool {
+        pick.category == .basalTemp && BasalTempGraph.Level(tagValue: pick.value) != nil
+    }
+
+    /// One basal level per day: a new level replaces the one picked; the same level clears it.
+    static func chooseBasalLevel(_ pick: TagPick, in selection: inout TagSelection) {
+        if selection.contains(pick) { selection.remove(pick); return }
+        for item in selection.items where isBasalLevel(item.pick) { selection.remove(item.pick) }
         selection.add(pick)
     }
 
@@ -664,11 +680,63 @@ enum TagGlyph {
         "Symptom:Increased Energy": "bolt.fill",
         "Symptom:Clearer Thinking": "lightbulb",
         "Symptom:Higher Libido": "heart.fill",
+        "Dietary:Chocolate Craving": "square.grid.2x2.fill",
+        "Dietary:Salty Craving": "popcorn",
+        "Dietary:Increased Appetite": "arrow.up.circle",
+        "Dietary:Decreased Appetite": "arrow.down.circle",
+        "Dietary:Bloating After Eating": "balloon",
         "Dietary:Sweet Craving": "birthday.cake",
-        "Dietary:Chocolate Craving": "birthday.cake",
+        "Exercise:Light Walk": "figure.walk",
+        "Exercise:Yoga": "figure.yoga",
+        "Exercise:High Intensity": "figure.highintensity.intervaltraining",
+        "Exercise:Rest Day": "bed.double",
+        "Exercise:Stretching": "figure.flexibility",
+        "Exercise:Swimming": "figure.pool.swim",
+        "Exercise:Cycling": "figure.outdoor.cycle",
+        "Exercise:Jog": "figure.walk.motion",
+        "Exercise:Run": "figure.run",
+        "Exercise:Strength Training": "figure.strengthtraining.functional",
+        "Exercise:Pilates": "figure.pilates",
+        "Exercise:Hiking": "figure.hiking",
+        "Exercise:Dance": "figure.dance",
+        "Exercise:Weightlifting": "dumbbell",
+        "Exercise:Rowing": "figure.rower",
+        "Exercise:Elliptical": "figure.elliptical",
+        "Exercise:Boxing": "figure.boxing",
+        "Medication:Ibuprofen": "pills",
+        "Medication:Naproxen": "pills.circle",
+        "Medication:Birth Control": "calendar.badge.clock",
+        "Medication:Iron Supplement": "bolt.shield",
+        "Medication:Magnesium": "moon.stars",
+        "Medication:Vitamin D": "sun.max",
+        "Medication:Acetaminophen": "cross.case",
+        "Cervical Mucus:Dry": "drop",
+        "Cervical Mucus:Sticky": "drop.halffull",
+        "Cervical Mucus:Creamy": "drop.circle",
+        "Cervical Mucus:Egg White": "drop.fill",
+        "Basal Temp:Low BBT": "thermometer.low",
+        "Basal Temp:Medium BBT": "thermometer.medium",
+        "Basal Temp:High BBT": "thermometer.high",
+        "Intimacy:Sex": "heart.fill",
+        "Intimacy:Protected": "checkmark.shield",
+        "Intimacy:Unprotected": "shield.slash",
+        "Intimacy:Oral": "mouth",
+        "Intimacy:Solo": "person",
+        "Intimacy:Orgasm": "sparkles",
+        "Intimacy:High Libido": "flame",
+        "Intimacy:Low Libido": "arrow.down.heart",
+        "Intimacy:Painful Sex": "bolt.heart",
+        "Intimacy:Spotting After Sex": "drop.triangle",
+        "Intimacy:Affection": "figure.2.arms.open",
+        "Symptom:Pelvic Pain": "bandage",
+        "Symptom:Flow": "drop.halffull",
+        "Symptom:Poor Sleep": "bed.double",
+        "Symptom:Water Retention": "humidity",
+        "Symptom:Hot Flashes": "flame",
+        "Symptom:Night Sweats": "moon.zzz",
+        "Symptom:Mild Cramping": "bolt",
         "Planning:Intercourse": "heart.fill",
         "Planning:Fertility Supplement": "pills.fill",
-        "Cervical Mucus:Egg White": "drop.fill",
         "Menopause:Hot Flashes": "flame",
         "Menopause:Night Sweats": "moon.zzz",
         "Menopause:Poor Sleep": "bed.double",

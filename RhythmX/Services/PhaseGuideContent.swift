@@ -103,7 +103,7 @@ Not Contraception: The window shown is an estimate and not a reliable method of 
 
 Basal Body Temperature (BBT)
 What It Is: Your resting temperature, taken first thing in the morning before getting out of bed. Progesterone raises it by roughly 0.3–0.5 °C (0.5–1 °F) after ovulation.
-Confirms, Doesn’t Predict: A rise that stays up for three or more days suggests ovulation has already happened. Log the “Elevated BBT” tag (under Basal Temp) on those days.
+Confirms, Doesn’t Predict: A rise that stays up for three or more days suggests ovulation has already happened. Under Basal Temp, pick High on those days.
 Reading It Well: Measure at the same time each day after at least three hours of sleep. Illness, alcohol, travel, and poor sleep can shift readings.
 
 Tips/Benefits:

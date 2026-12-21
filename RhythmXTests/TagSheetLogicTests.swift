@@ -15,13 +15,14 @@ final class TagSheetLogicTests: XCTestCase {
 
     func testEachCategoryHasItsBody() {
         XCTAssertEqual(TagFormLogic.bodyKind(for: .symptom), .intensityRows)
-        XCTAssertEqual(TagFormLogic.bodyKind(for: .mood), .moodGrid)
+        XCTAssertEqual(TagFormLogic.bodyKind(for: .mood), .glyphGrid)
         XCTAssertEqual(TagFormLogic.bodyKind(for: .planning), .planning)
         XCTAssertEqual(TagFormLogic.bodyKind(for: .basalTemp), .basalTemp)
         XCTAssertEqual(TagFormLogic.bodyKind(for: .menopause), .menopause)
-        for chips in [TagCategory.dietary, .exercise, .medication, .cervicalMucus, .other] {
-            XCTAssertEqual(TagFormLogic.bodyKind(for: chips), .chips, chips.rawValue)
+        for grid in [TagCategory.dietary, .exercise, .medication, .cervicalMucus, .intimacy] {
+            XCTAssertEqual(TagFormLogic.bodyKind(for: grid), .glyphGrid, grid.rawValue)
         }
+        XCTAssertEqual(TagFormLogic.bodyKind(for: .other), .chips)
     }
 
     func testSymptomRowsAreTheLibraryWithIntensityThenPickedCustomTags() {
@@ -81,7 +82,7 @@ final class TagSheetLogicTests: XCTestCase {
 
     func testSearchCoversEveryCategoryAndOffersNoCustomTagWhenSomethingMatches() {
         let outcome = TagFormLogic.searchOutcome("fl", mode: .cycle)
-        XCTAssertEqual(outcome.groups.map(\.category), [.symptom, .other, .menopause])
+        XCTAssertEqual(outcome.groups.map(\.category), [.symptom, .menopause])
         XCTAssertNil(outcome.customValue)
     }
 
@@ -252,6 +253,7 @@ final class TagSheetLogicTests: XCTestCase {
             XCTAssertNotNil(UIImage(systemName: name), "\(raw): \(name)")
         }
         XCTAssertEqual(TagGlyph.symbol(for: pick(.planning, "Ovulation Test Peak")), "testtube.2")
-        XCTAssertEqual(TagGlyph.symbol(for: pick(.exercise, "Yoga")), TagCategory.exercise.symbolName)
+        XCTAssertEqual(TagGlyph.symbol(for: pick(.exercise, "Climbing")), TagCategory.exercise.symbolName,
+                       "a custom tag uses its category's symbol")
     }
 }

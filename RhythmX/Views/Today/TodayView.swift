@@ -125,6 +125,12 @@ struct TodayView: View {
                             .padding(.top, DS.Spacing.sm)
                     }
 
+                    if mode != .menopause {
+                        basalTempCard
+                            .padding(.horizontal, DS.Spacing.md)
+                            .padding(.top, DS.Spacing.lg)
+                    }
+
                     SkinTodayCard(stats: skinStats, todayPhase: mode == .menopause ? nil : snapshot.phase,
                                   cycleDay: snapshot.cycleDay, mode: mode, todaySkin: todaySkin,
                                   onLog: { tagForm = TagFormRoute(category: .skin) },
@@ -184,6 +190,19 @@ struct TodayView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { clockTick += 1 }
         }
+    }
+
+    // MARK: - Basal temperature
+
+    private var basalTempCard: some View {
+        let planning = PlanningInsights.make(events: myEvents.cycleEvents, overrides: fertileStore.overrides, today: today,
+                                             importedTemperatures: healthSync.importedTemperatures)
+        return BasalTempCard(graph: BasalTempGraph.make(events: myEvents.cycleEvents, temperatures: planning.temperatures),
+                             likelyOvulation: planning.likelyOvulation,
+                             includesHealth: !healthSync.importedTemperatures.isEmpty) {
+            tagForm = TagFormRoute(category: .basalTemp)
+        }
+        .cardStyle()
     }
 
     // MARK: - Header

@@ -46,8 +46,8 @@ final class ModeTagTests: XCTestCase {
                        ["Hot Flashes", "Night Sweats", "Poor Sleep", "Brain Fog", "Joint Pain",
                         "Vaginal Dryness", "Low Libido", "Heart Palpitations"])
         // Existing categories are unchanged, so stored tags keep their meaning.
-        XCTAssertEqual(TagLibrary.tags[.other],
-                       ["Poor Sleep", "Water Retention", "Hot Flashes", "Night Sweats", "Mild Cramping"])
+        // Other holds custom tags only; its tags moved to Symptom (TagGlyphTests).
+        XCTAssertEqual(TagLibrary.tags[.other], [])
         XCTAssertEqual(TagLibrary.tags[.intimacy],
                        ["Sex", "Protected", "Unprotected", "Oral", "Solo", "Orgasm",
                         "High Libido", "Low Libido", "Painful Sex", "Spotting After Sex", "Affection"])
