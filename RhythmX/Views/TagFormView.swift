@@ -168,7 +168,7 @@ struct TagFormView: View {
 
     /// A normal tag already on the day cannot be logged again (`EventStore.isDuplicateTag`).
     private func isAlreadyLogged(_ pick: TagPick) -> Bool {
-        !pick.isRepeatable && loggedOnDay.contains(pick.raw)
+        !pick.isRepeatable && !TagLibrary.equivalent(pick.raw).isDisjoint(with: loggedOnDay)
     }
 
     private func storedLevel(_ raw: String) -> TagIntensity? {
@@ -686,7 +686,9 @@ struct TagFormView: View {
         return LazyVGrid(columns: columns, spacing: 12) {
             ForEach(rows) { row in
                 let level = TagFormLogic.isBasalLevel(row.pick) ? BasalTempGraph.Level(tagValue: row.pick.value) : nil
-                RoundGlyphButton(label: level?.title ?? row.pick.value, symbol: TagGlyph.symbol(for: row.pick),
+                let label = row.pick.value == "Elevated BBT" ? row.pick.value : level?.title ?? row.pick.value
+                RoundGlyphButton(label: label, symbol: TagGlyph.symbol(for: row.pick),
+                                 spokenLabel: level.map { "\($0.title) basal temperature" },
                                  isSelected: selection.contains(row.pick), isLogged: isAlreadyLogged(row.pick)) {
                     tap(row.pick)
                 }

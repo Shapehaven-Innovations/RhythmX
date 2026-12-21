@@ -39,7 +39,7 @@ final class PhaseGuideTests: XCTestCase {
         XCTAssertTrue(luteal.sections.map(\.title).contains("Basal Body Temperature (BBT)"))
 
         let text = (ovulatory.sections + luteal.sections).flatMap(\.lines).joined(separator: " ")
-        XCTAssertTrue(text.contains("Elevated BBT"))
+        XCTAssertTrue(text.contains("High basal temperature"))
         XCTAssertTrue(text.contains("not a reliable method of birth control"))
     }
 }

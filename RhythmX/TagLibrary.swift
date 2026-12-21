@@ -67,12 +67,13 @@ enum TagLibrary {
     }
 
     /// Tags that were listed under Other before they moved to Symptom. Stored `Other:` strings are kept.
-    private static let movedFromOther = ["Poor Sleep", "Water Retention", "Hot Flashes", "Night Sweats", "Mild Cramping"]
+    static let movedFromOther = ["Poor Sleep", "Water Retention", "Hot Flashes", "Night Sweats", "Mild Cramping"]
 
     /// Raw tags that mean the same event. Intimacy:Sex and Planning:Intercourse are one sex day.
     static func equivalent(_ raw: String) -> Set<String> {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pairs: [Set<String>] = [["Intimacy:Sex", "Planning:Intercourse"]]
+        let pairs: [Set<String>] = [["Intimacy:Sex", "Planning:Intercourse"],
+                                    ["Basal Temp:High BBT", "Basal Temp:Elevated BBT"]]
             + movedFromOther.map { ["Other:\($0)", "Symptom:\($0)"] }
         return pairs.first { $0.contains(trimmed) } ?? [trimmed]
     }

@@ -69,7 +69,7 @@ enum ModeGuideContent {
                 title: "Basal temperature",
                 symbolName: "thermometer.medium",
                 text: "Take your temperature first thing in the morning, before you get up. A rise that stays up for three days suggests ovulation has passed. Under Basal Temp, type the reading or pick Low, Medium or High.",
-                tags: tags(.basalTemp, ["Elevated BBT"])),
+                tags: tags(.basalTemp, ["High BBT"])),
             ModeGuideTopic(
                 title: "Cervical mucus",
                 symbolName: "drop",

@@ -68,9 +68,13 @@ struct BasalTempCard: View {
         .foregroundColor(DS.Color.secondaryText)
     }
 
+    private var ovulationText: String? {
+        likelyOvulation.map { $0.formatted(.dateTime.month(.abbreviated).day()) }
+    }
+
     /// Both charts share the days, with half a day of room at each end.
     private var domain: ClosedRange<Date>? {
-        graph.dateRange.map { $0.lowerBound.addingTimeInterval(-43_200)...$0.upperBound.addingTimeInterval(129_600) }
+        graph.dateRange.map { $0.lowerBound.addingTimeInterval(-43_200)...$0.upperBound.addingTimeInterval(237_600) }
     }
 
     private func readingsChart(_ domain: ClosedRange<Date>) -> some View {
@@ -96,15 +100,19 @@ struct BasalTempCard: View {
         .chartXScale(domain: domain)
         .chartYScale(domain: lower...upper)
         .chartYAxis {
-            AxisMarks(position: .leading) { _ in
-                AxisValueLabel().font(.caption2)
+            AxisMarks(position: .leading) { value in
+                AxisValueLabel {
+                    if let reading = value.as(Double.self) { yLabel(String(format: "%.1f", reading)) }
+                }
                 AxisGridLine()
             }
         }
-        .chartXAxis { dayAxis }
+        // With a levels band below, the dates are written once, under it.
+        .chartXAxis { dayAxis(labelled: graph.levels.isEmpty) }
         .frame(height: dynamicTypeSize.isAccessibilitySize ? 220 : 150)
         .accessibilityLabel("Basal temperature chart")
-        .accessibilityValue("\(values.count) readings, latest \(values.last.map { String(format: "%.1f", $0) } ?? "")")
+        .accessibilityValue("\(values.count) readings, latest \(values.last.map { String(format: "%.1f", $0) } ?? "")"
+            + (ovulationText.map { ", likely ovulation \($0)" } ?? ""))
     }
 
     private func levelsChart(_ domain: ClosedRange<Date>) -> some View {
@@ -120,22 +128,31 @@ struct BasalTempCard: View {
             AxisMarks(position: .leading, values: BasalTempGraph.Level.allCases.map(\.rawValue)) { value in
                 AxisValueLabel {
                     if let raw = value.as(Int.self), let level = BasalTempGraph.Level(rawValue: raw) {
-                        Text(level.title).font(.caption2)
+                        yLabel(level.title)
                     }
                 }
                 AxisGridLine()
             }
         }
-        .chartXAxis { dayAxis }
+        .chartXAxis { dayAxis(labelled: true) }
         .frame(height: dynamicTypeSize.isAccessibilitySize ? 130 : 84)
         .accessibilityLabel("Basal temperature levels")
         .accessibilityValue(graph.levels.last.map { "\(graph.levels.count) days, latest \($0.level.title)" } ?? "")
     }
 
-    private var dayAxis: some AxisContent {
+    /// One width for both charts' y labels, so a day sits at the same place in each.
+    private func yLabel(_ text: String) -> some View {
+        Text(text).font(.caption2).lineLimit(1).minimumScaleFactor(0.6)
+            .frame(width: dynamicTypeSize.isAccessibilitySize ? 80 : 46, alignment: .trailing)
+    }
+
+    private func dayAxis(labelled: Bool) -> some AxisContent {
         let days = graph.dateRange.map { Int($0.upperBound.timeIntervalSince($0.lowerBound) / 86_400) } ?? 0
-        return AxisMarks(values: .stride(by: .day, count: max(1, days / 4))) { _ in
-            AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.caption2)
+        return AxisMarks(values: .stride(by: .day, count: max(1, days / 4))) { value in
+            // No label past the last day: it would be cut off at the edge.
+            if labelled, let date = value.as(Date.self), let last = graph.dateRange?.upperBound, date <= last {
+                AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.caption2)
+            }
             AxisGridLine()
         }
     }

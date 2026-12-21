@@ -49,19 +49,41 @@ struct BasalTempGraph: Equatable {
         return first...last
     }
 
-    /// `events` are the current cycle events; `temperatures` are `PlanningInsights.temperatures`.
-    static func make(events: [Event], temperatures: [PlanningInsights.TempPoint],
+    /// Days shown when no cycle has been logged.
+    static let daysWithoutCycle = 35
+
+    /// The current cycle so far: from the latest period start on or before `today`, or the last
+    /// `daysWithoutCycle` days when there is none.
+    static func range(events: [Event], today: Date, calendar: Calendar = .current) -> ClosedRange<Date> {
+        let end = calendar.startOfDay(for: today)
+        let menstrual = Set(events.filter { $0.eventType == .menstrual }.map { calendar.startOfDay(for: $0.date) })
+        let start = menstrual.filter { day in
+            guard day <= end, let previous = calendar.date(byAdding: .day, value: -1, to: day) else { return false }
+            return !menstrual.contains(previous)
+        }.max()
+        let fallback = calendar.date(byAdding: .day, value: 1 - daysWithoutCycle, to: end) ?? end
+        return (start ?? fallback)...end
+    }
+
+    /// `events` are the cycle events; `temperatures` are tagged and Apple Health readings. Only the current
+    /// cycle is kept. A day with two levels shows the higher one.
+    static func make(events: [Event], temperatures: [PlanningInsights.TempPoint], today: Date,
                      calendar: Calendar = .current) -> BasalTempGraph {
+        let shown = range(events: events, today: today, calendar: calendar)
         var exact: [Date: PlanningInsights.TempPoint] = [:]
-        for point in temperatures { exact[calendar.startOfDay(for: point.date)] = point }
+        for point in temperatures {
+            let day = calendar.startOfDay(for: point.date)
+            if shown.contains(day) { exact[day] = point }
+        }
 
         var levels: [Date: Level] = [:]
         for event in events {
             let day = calendar.startOfDay(for: event.date)
-            guard exact[day] == nil else { continue }
+            guard shown.contains(day), exact[day] == nil else { continue }
             for raw in TagParser.split(event.tags) {
                 let pick = TagFormLogic.pick(fromRaw: raw)
-                if pick.category == .basalTemp, let level = Level(tagValue: pick.value) { levels[day] = level }
+                guard pick.category == .basalTemp, let level = Level(tagValue: pick.value) else { continue }
+                if level.rawValue > levels[day]?.rawValue ?? 0 { levels[day] = level }
             }
         }
 

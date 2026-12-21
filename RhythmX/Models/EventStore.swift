@@ -247,13 +247,20 @@ class EventStore: ObservableObject {
     func logTag(_ raw: String, on date: Date, mode: TrackingMode, intensity: TagIntensity? = nil) -> Bool {
         if isDuplicateTag(raw, on: date) {
             // Logging it again with no level turns a stored level off; the tag itself stays.
-            guard var holder = events.first(where: {
-                      $0.date.startOfDay == date.startOfDay && TagParser.split($0.tags).contains(raw)
-                  }),
-                  holder.intensity(for: raw) != intensity else { return false }
-            holder.setIntensity(intensity, for: raw)
-            update(holder)
-            return true
+            // The stored string may be an equivalent one ("Other:Poor Sleep" for "Symptom:Poor Sleep").
+            let equivalents = TagLibrary.equivalent(raw)
+            for var holder in events where holder.date.startOfDay == date.startOfDay {
+                guard let stored = TagParser.split(holder.tags).first(where: equivalents.contains) else { continue }
+                guard holder.intensity(for: stored) != intensity else { return false }
+                holder.setIntensity(intensity, for: stored)
+                update(holder)
+                return true
+            }
+            return false
+        }
+        // One basal level per day: a new one replaces the stored one.
+        if TagFormLogic.isBasalLevel(TagFormLogic.pick(fromRaw: raw)) {
+            for value in TagLibrary.tags[.basalTemp] ?? [] { clearTag("\(TagCategory.basalTemp.rawValue):\(value)", on: date) }
         }
         // Re-read the picked event from `events`: creating a carrier saves, and that save may have folded in
         // tags the widget wrote meanwhile (`foldInExternalWrites`), which the returned copy would not carry.

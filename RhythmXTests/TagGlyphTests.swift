@@ -71,4 +71,40 @@ final class TagGlyphTests: XCTestCase {
         TagFormLogic.chooseBasalLevel(high, in: &selection)
         XCTAssertEqual(selection.items.map(\.pick), [exact])
     }
+
+    @MainActor
+    private func store(tags: String) -> EventStore {
+        let store = EventStore(preview: true)
+        store.events = [Event(eventType: .luteal, date: Date(), note: "", tags: tags)]
+        return store
+    }
+
+    @MainActor
+    func testANewBasalLevelReplacesTheStoredOne() {
+        let store = store(tags: "Basal Temp:Elevated BBT, Mood:Calm")
+        XCTAssertTrue(store.logTag("Basal Temp:Low BBT", on: Date(), mode: .cycle))
+        XCTAssertEqual(TagParser.split(store.events[0].tags), ["Mood:Calm", "Basal Temp:Low BBT"])
+    }
+
+    @MainActor
+    func testElevatedAndHighAreOneReadingPerDay() {
+        let store = store(tags: "Basal Temp:Elevated BBT")
+        XCTAssertFalse(store.logTag("Basal Temp:High BBT", on: Date(), mode: .cycle))
+    }
+
+    @MainActor
+    func testStrengthLandsOnTheOlderOtherTag() {
+        let store = store(tags: "Other:Poor Sleep")
+        XCTAssertTrue(store.logTag("Symptom:Poor Sleep", on: Date(), mode: .cycle, intensity: .heavy))
+        XCTAssertEqual(store.events[0].tags, "Other:Poor Sleep")
+        XCTAssertEqual(store.events[0].intensity(for: "Other:Poor Sleep"), .heavy)
+    }
+
+    func testDoctorReportCountsTagsThatMovedFromOther() {
+        let events = [Event(eventType: .luteal, date: Date(), note: "", tags: "Other:Poor Sleep, Other:Acne"),
+                      Event(eventType: .luteal, date: Date(), note: "", tags: "Symptom:Poor Sleep")]
+        let top = DoctorReportBuilder.topSymptoms(in: events)
+        XCTAssertEqual(top.map(\.label), ["Poor Sleep"])
+        XCTAssertEqual(top.map(\.count), [2])
+    }
 }

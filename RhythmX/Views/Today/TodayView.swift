@@ -197,9 +197,14 @@ struct TodayView: View {
     private var basalTempCard: some View {
         let planning = PlanningInsights.make(events: myEvents.cycleEvents, overrides: fertileStore.overrides, today: today,
                                              importedTemperatures: healthSync.importedTemperatures)
-        return BasalTempCard(graph: BasalTempGraph.make(events: myEvents.cycleEvents, temperatures: planning.temperatures),
+        // Health readings go in unfiltered too, so they still show before any cycle is logged.
+        let graph = BasalTempGraph.make(events: myEvents.cycleEvents,
+                                        temperatures: healthSync.importedTemperatures + planning.temperatures,
+                                        today: today)
+        let healthDays = Set(healthSync.importedTemperatures.map { Calendar.current.startOfDay(for: $0.date) })
+        return BasalTempCard(graph: graph,
                              likelyOvulation: planning.likelyOvulation,
-                             includesHealth: !healthSync.importedTemperatures.isEmpty) {
+                             includesHealth: graph.readings.contains { healthDays.contains($0.date) }) {
             tagForm = TagFormRoute(category: .basalTemp)
         }
         .cardStyle()

@@ -300,16 +300,19 @@ enum DoctorReportBuilder {
                                     perPhase: perPhase)
     }
 
-    /// Symptom-category tags only, each occurrence counted, most frequent first, then by label.
+    /// Symptom tags (and those that used to be under Other), each occurrence counted, most frequent first, then by label.
     static func topSymptoms(in events: [Event], limit: Int = 6) -> [SymptomCount] {
         var counts: [String: Int] = [:]
         for event in events {
             for raw in TagParser.split(event.tags) {
                 let parts = raw.split(separator: ":", maxSplits: 1)
-                guard parts.count == 2,
-                      parts[0].trimmingCharacters(in: .whitespaces) == TagCategory.symptom.rawValue else { continue }
+                guard parts.count == 2 else { continue }
+                let category = parts[0].trimmingCharacters(in: .whitespaces)
                 let label = TagParser.label(for: raw)
-                guard !label.isEmpty else { continue }
+                // Tags logged under Other before they moved to Symptom still count.
+                let isSymptom = category == TagCategory.symptom.rawValue
+                    || (category == TagCategory.other.rawValue && TagLibrary.movedFromOther.contains(label))
+                guard isSymptom, !label.isEmpty else { continue }
                 counts[label, default: 0] += 1
             }
         }
