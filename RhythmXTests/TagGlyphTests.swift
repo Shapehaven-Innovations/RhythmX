@@ -107,4 +107,10 @@ final class TagGlyphTests: XCTestCase {
         XCTAssertEqual(top.map(\.label), ["Poor Sleep"])
         XCTAssertEqual(top.map(\.count), [2])
     }
+
+    func testDietaryTags() {
+        XCTAssertEqual(TagLibrary.tags[.dietary],
+                       ["Chocolate Craving", "Salty Craving", "Increased Appetite", "Decreased Appetite",
+                        "Sweet Craving", "Carbohydrate Craving", "Increased Thirst"])
+    }
 }

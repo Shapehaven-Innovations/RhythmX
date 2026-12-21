@@ -452,8 +452,9 @@ extension TagFormLogic {
     }
 
     /// The mood grid reads from bright to heavy, as in the design.
-    static let moodGridOrder = ["Happy", "Calm", "Focused", "Motivated", "Irritable", "Anxious",
-                                "Low Energy", "Emotional", "Mood Swings"]
+    static let moodGridOrder = ["Happy", "Energetic", "Confident", "Calm", "Focused", "Motivated",
+                                "Irritable", "Angry", "Anxious", "Stressed", "Low Energy", "Tired",
+                                "Sad", "Emotional", "Mood Swings"]
 
     private static func rowKind(_ pick: TagPick) -> TagRow.Kind {
         if pick.isRepeatable { return .counter }
@@ -667,6 +668,12 @@ enum TagGlyph {
         "Mood:Low Energy": "battery.25percent",
         "Mood:Emotional": "drop",
         "Mood:Mood Swings": "waveform.path",
+        "Mood:Energetic": "bolt.circle",
+        "Mood:Confident": "star",
+        "Mood:Angry": "flame",
+        "Mood:Stressed": "exclamationmark.triangle",
+        "Mood:Tired": "zzz",
+        "Mood:Sad": "cloud.rain",
         "Symptom:Cramps": "bolt.heart",
         "Symptom:Bloating": "balloon",
         "Symptom:Headache": "brain.head.profile",
@@ -684,7 +691,8 @@ enum TagGlyph {
         "Dietary:Salty Craving": "popcorn",
         "Dietary:Increased Appetite": "arrow.up.circle",
         "Dietary:Decreased Appetite": "arrow.down.circle",
-        "Dietary:Bloating After Eating": "balloon",
+        "Dietary:Carbohydrate Craving": "takeoutbag.and.cup.and.straw",
+        "Dietary:Increased Thirst": "waterbottle",
         "Dietary:Sweet Craving": "birthday.cake",
         "Exercise:Light Walk": "figure.walk",
         "Exercise:Yoga": "figure.yoga",
