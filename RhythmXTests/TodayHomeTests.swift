@@ -444,8 +444,9 @@ final class TodayHomeTests: XCTestCase {
         XCTAssertEqual(all.count, prevEvents.count + 3)
         XCTAssertTrue(all.contains { $0.tags == "Mood:Tired" && $0.eventType == .luteal })
         XCTAssertEqual(CyclePredictionService.predictedStartDate(from: blocks).map { calendar.startOfDay(for: $0) },
-                       calendar.date(byAdding: .day, value: 31, to: date(2026, 9, 19, hour: 0)),
-                       "the previous cycle is now 31 days long")
+                       calendar.date(byAdding: .day, value: 30, to: date(2026, 9, 19, hour: 0)),
+                       "31 days, averaged with a typical 29")
+        XCTAssertEqual(CycleLength.finished(events: [], blocks: blocks, calendar: calendar), [31])
     }
 
     func testMoveStartWithNoCycleBeforeKeepsOnlyTaggedDays() {
@@ -684,13 +685,13 @@ final class TodayHomeTests: XCTestCase {
 
     // MARK: One cycle length everywhere
 
-    /// Finished cycles of 34 and 30 days, and a running one that ends after 26: the average goes from 32 to 30.
+    /// Finished cycles of 34 and 30 days, and a running one that ends after 26: the usual length goes from 31 (with a typical 29) to 30.
     func testANewCycleGetsTheAverageThatIncludesTheOneItEnds() throws {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         let made = CycleFixture.make([34, 30], runningStart: calendar.date(byAdding: .day, value: -26, to: today)!)
         let before = PhaseWidgetSnapshot.make(events: made.events, archived: made.blocks, today: today)
-        XCTAssertEqual(PeriodStartPlan.defaultCycleLength(snapshot: before), 32, "the average before the period is logged")
+        XCTAssertEqual(PeriodStartPlan.defaultCycleLength(snapshot: before), 31, "the usual length before the period is logged")
 
         let length = PeriodStartPlan.defaultCycleLength(events: made.events, blocks: made.blocks, start: today, today: today)
         XCTAssertEqual(length, 30)
@@ -707,7 +708,7 @@ final class TodayHomeTests: XCTestCase {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         let made = CycleFixture.make([34, 30], runningStart: calendar.date(byAdding: .day, value: -3, to: today)!)
-        XCTAssertEqual(PeriodStartPlan.defaultCycleLength(events: made.events, blocks: made.blocks, start: today, today: today), 32)
+        XCTAssertEqual(PeriodStartPlan.defaultCycleLength(events: made.events, blocks: made.blocks, start: today, today: today), 31)
     }
 
     /// With a length she chose herself, the Cycles card counts to the same day as the countdown.

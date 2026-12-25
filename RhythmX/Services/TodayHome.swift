@@ -301,11 +301,14 @@ enum PeriodStartPlan {
     /// so the new cycle gets the same length the other screens show once it is in Past cycles.
     static func defaultCycleLength(events: [Event], blocks: [ArchivedDataBlock], start: Date, today: Date,
                                    calendar: Calendar = .current) -> Int {
-        let finishing = make(events: events, start: start, cycleLength: 28, calendar: calendar).archive
-        let block = ArchivedDataBlock(date: today, groupedEvents: Dictionary(grouping: finishing, by: \.eventType)
+        let plan = make(events: events, start: start, cycleLength: 28, calendar: calendar)
+        let block = ArchivedDataBlock(date: today, groupedEvents: Dictionary(grouping: plan.archive, by: \.eventType)
             .map { .init(eventType: $0.key, events: $0.value) })
-        return defaultCycleLength(snapshot: PhaseWidgetSnapshot.make(
-            events: events, archived: finishing.isEmpty ? blocks : blocks + [block], today: today))
+        let lengths = CycleLength.finished(events: plan.events, blocks: blocks + [block], calendar: calendar)
+        guard let usual = CycleLength.expected(lengths) else {
+            return defaultCycleLength(snapshot: PhaseWidgetSnapshot.make(events: events, archived: blocks, today: today))
+        }
+        return min(max(usual, cycleLengthRange.lowerBound), cycleLengthRange.upperBound)
     }
 
     /// The first day of the current cycle (the earliest cycle event), nil with no cycle data.

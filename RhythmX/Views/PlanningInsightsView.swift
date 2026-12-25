@@ -65,7 +65,7 @@ struct PlanningInsightsView: View {
                 : AnyLayout(HStackLayout())) {
                 stat(insights.fertileWindow.map(windowText) ?? "-", "fertile window")
                 stat(levelTitle(insights.fertilityLevel), "fertility")
-                stat(stats.averageCycleLength.map { "\($0)d" } ?? "-", "avg cycle")
+                stat(stats.averageCycleLength.map { "\($0)d" } ?? "-", "usual cycle")
             }
         }
         .cardStyle()

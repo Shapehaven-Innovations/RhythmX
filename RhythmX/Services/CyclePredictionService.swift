@@ -12,15 +12,9 @@ struct CyclePredictionService {
         let archives = archives.filter { $0.effectiveMode != .menopause }
         guard !archives.isEmpty else { return nil }
 
-        let lengths: [Int] = archives.filter(\.isCycle).compactMap { block -> Int? in
-            let allDates = block.groupedEvents.flatMap { $0.events }.map { $0.date }
-            guard let first = allDates.min(), let last = allDates.max() else { return nil }
-            let days = Calendar.current.dateComponents([.day], from: first, to: last).day.map { $0 + 1 }
-            return days
-        }.filter { $0 >= minimumCycleLength }
-
-        guard !lengths.isEmpty else { return nil }
-        let avgLength = lengths.reduce(0, +) / lengths.count
+        let lengths = CycleLength.finished(events: [], blocks: archives)
+        guard lengths.contains(where: { $0 >= minimumCycleLength }) else { return nil }
+        let usualLength = CycleLength.expected(lengths) ?? 28
 
         let sortedByDate = archives.sorted { $0.date < $1.date }
         // A block can hold only tagged days kept from a corrected period start; it opens no cycle.
@@ -33,7 +27,7 @@ struct CyclePredictionService {
             .map { $0.date }
         guard let lastStart = lastCycleDates.min() else { return nil }
 
-        return Calendar.current.date(byAdding: .day, value: avgLength, to: lastStart)
+        return Calendar.current.date(byAdding: .day, value: usualLength, to: lastStart)
     }
 
     /// The next period estimate every screen and reminder uses: the running cycle's start plus its length, and only

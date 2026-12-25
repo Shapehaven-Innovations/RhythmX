@@ -255,7 +255,7 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
     }
 
     func testAveragesPreferArchivedCycles() {
-        let start = Calendar.current.date(byAdding: .day, value: -90, to: anchor)!
+        let start = Calendar.current.date(byAdding: .day, value: -30, to: anchor)!
         let archivedEvents = CycleGenerator.events(startDate: start, cycleLength: 30)
         let grouped = Dictionary(grouping: archivedEvents, by: { $0.eventType })
             .map { ArchivedDataBlock.PhaseEvents(eventType: $0.key, events: $0.value) }

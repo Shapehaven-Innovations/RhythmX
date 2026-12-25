@@ -198,7 +198,7 @@ struct PhaseWidgetView: View {
     private var statsRow: some View {
         let items: [(String, String)] = [
             snap.cycleStartDate.map { ("CYCLE START", $0.formatted(.dateTime.month(.abbreviated).day())) },
-            snap.averageCycleLength.map { ("AVG CYCLE", days($0)) },
+            snap.averageCycleLength.map { ("USUAL CYCLE", days($0)) },
             snap.averagePeriodLength.map { ("AVG PERIOD", days($0)) }
         ].compactMap { $0 }
         if !items.isEmpty {
