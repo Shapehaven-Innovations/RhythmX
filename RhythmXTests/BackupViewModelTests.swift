@@ -53,7 +53,8 @@ final class BackupViewModelTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeModel(safetyDirectory chosen: URL?? = nil) -> BackupViewModel {
+    private func makeModel(safetyDirectory chosen: URL?? = nil, isAuthorized: @escaping () async -> Bool = { false },
+                           requestAccess: @escaping () async -> Bool = { true }) -> BackupViewModel {
         BackupViewModel(
             events: events,
             archived: archived,
@@ -64,7 +65,9 @@ final class BackupViewModelTests: XCTestCase {
             safetyDirectory: chosen ?? safetyDirectory,
             appVersion: "2.0-test",
             iterations: 1_000,
-            now: { [unowned self] in self.clock }
+            now: { [unowned self] in self.clock },
+            isAuthorized: isAuthorized,
+            requestAccess: requestAccess
         )
     }
 
@@ -432,5 +435,31 @@ final class BackupViewModelTests: XCTestCase {
         XCTAssertEqual(message(.merge, RestoreResult(eventsAdded: 3, blocksAdded: 1)), "Added 3 entries and 1 cycle.")
         XCTAssertTrue(message(.replace, RestoreResult(eventsAdded: 3, blocksAdded: 1, notesAdded: 2))
             .hasPrefix("Your data now matches the file: 3 entries, 1 cycle and 2 notes."))
+    }
+
+    func testRestoredRemindersAskForNotifications() async {
+        var asked = 0
+        let refuses: () async -> Bool = { asked += 1; return false }
+        let ahead = base.addingTimeInterval(10 * 86_400)
+        NoteStore(defaults: defaults).save(DayNote(on: ahead, text: "No reminder"))
+        var blocked = await makeModel(requestAccess: refuses).noteRemindersAreBlocked()
+        XCTAssertFalse(blocked)
+        XCTAssertEqual(asked, 0, "nothing to deliver, nothing to ask")
+        NoteStore(defaults: defaults).save(DayNote(on: ahead, text: "Beach trip", remindsDayBefore: true))
+        blocked = await makeModel(requestAccess: refuses).noteRemindersAreBlocked()
+        XCTAssertTrue(blocked)
+        XCTAssertEqual(asked, 1)
+    }
+
+    /// A new phone: allowing notifications for the restored reminders also keeps Daily insights on.
+    func testAllowingRemindersKeepsDailyInsightsOn() async {
+        var allowed = false
+        settings.dailyInsightsOn = true
+        NoteStore(defaults: defaults).save(DayNote(on: base.addingTimeInterval(10 * 86_400), text: "Trip", remindsDayBefore: true))
+        let model = makeModel(isAuthorized: { allowed }, requestAccess: { allowed = true; return true })
+        let result = await model.checkNotificationsAfterRestore()
+        XCTAssertFalse(result.insightsOff)
+        XCTAssertFalse(result.remindersOff)
+        XCTAssertTrue(settings.dailyInsightsOn)
     }
 }

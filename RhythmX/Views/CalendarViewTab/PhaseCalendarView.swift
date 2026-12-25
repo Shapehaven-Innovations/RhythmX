@@ -64,11 +64,22 @@ struct PhaseCalendarView: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .cardStyle()
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in followTimeZone() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in followTimeZone() }
         // A day chosen elsewhere (after a purchase) brings its month up.
         .onChange(of: selectedDate) { _, date in
             guard let date, !month.cells.contains(where: { $0.map { Calendar.current.isDate($0.date, inSameDayAs: date) } ?? false }) else { return }
             month = CalendarMonthModel(containing: date)
         }
+    }
+
+    /// After travel the month and the open day keep their dates, so a note lands on the day she tapped.
+    private func followTimeZone() {
+        let now = Calendar.current
+        guard now.timeZone != month.calendar.timeZone else { return }
+        let selected = selectedDate.map { month.day($0, in: now) }
+        month = month.moved(to: now)
+        selectedDate = selected
     }
 
     private func dayCell(_ day: CalendarDay, phase: Event.EventType?, isFertile fertile: Bool,

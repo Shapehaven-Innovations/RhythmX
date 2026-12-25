@@ -360,4 +360,18 @@ final class CalendarSyncPolicyTests: XCTestCase {
         await reconcile(sync, settings, isPlus: false, notes: [trip])
         XCTAssertTrue(store.items.isEmpty)
     }
+
+    /// The app stays in memory on a flight: the note's day follows the new time zone at the next sync.
+    func testANoteKeepsItsDayAfterTravel() async throws {
+        let home = NSTimeZone.default
+        defer { NSTimeZone.default = home }
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let store = FakeStore()
+        let sync = CalendarSync(store: store)
+        let trip = DayNote(on: Calendar.current.date(from: DateComponents(year: 2024, month: 5, day: 20))!, text: "Trip")
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        try await sync.sync(events: [], archivedBlocks: [], overrides: FertileOverrides(), options: SyncOptions(),
+                            discreet: false, plan: CalendarSyncPlan(notes: [trip]), today: today)
+        XCTAssertEqual(store.items.first?.start, Calendar.current.date(from: DateComponents(year: 2024, month: 5, day: 20)))
+    }
 }

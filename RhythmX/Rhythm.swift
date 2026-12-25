@@ -113,6 +113,10 @@ struct AppEntry: App {
                     }
                 }
             }
+            // Menopause mode has no forecast, so Apple Calendar follows the mode.
+            .onChange(of: appSettings.trackingMode) { _, _ in
+                if !AppEntry.isRunningTests { Task { await reconcileCalendar() } }
+            }
             // Products, unfinished purchases and the Plus cache for the widgets, once per launch.
             .task {
                 guard !AppEntry.isRunningTests else { return }

@@ -65,6 +65,8 @@ final class BackupViewModel: ObservableObject {
     private let now: () -> Date
     /// Whether iOS allows RhythmX notifications; tests pass a fake.
     private let isAuthorized: () async -> Bool
+    /// Asks iOS when it has not been asked yet; tests pass a fake.
+    private let requestAccess: () async -> Bool
 
     init(
         events: EventStore,
@@ -77,7 +79,12 @@ final class BackupViewModel: ObservableObject {
         appVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown",
         iterations: Int = BackupCrypto.defaultIterations,
         now: @escaping () -> Date = Date.init,
-        isAuthorized: @escaping () async -> Bool = { await UNUserNotificationCenter.current().isAuthorizedForInsights() }
+        isAuthorized: @escaping () async -> Bool = { await UNUserNotificationCenter.current().isAuthorizedForInsights() },
+        requestAccess: @escaping () async -> Bool = {
+            await withCheckedContinuation { done in
+                NotificationScheduler.requestPermissionIfNeeded { done.resume(returning: $0) }
+            }
+        }
     ) {
         self.events = events
         self.archived = archived
@@ -90,6 +97,7 @@ final class BackupViewModel: ObservableObject {
         self.iterations = iterations
         self.now = now
         self.isAuthorized = isAuthorized
+        self.requestAccess = requestAccess
         self.lastBackupDate = defaults.object(forKey: Self.lastBackupDateKey) as? Date
     }
 
@@ -264,6 +272,22 @@ final class BackupViewModel: ObservableObject {
         DailyInsightsCoordinator.shared.update(write: settings.dailyInsightsOn)
         return turnedOff
     }
+
+    /// After a restore: true when notes brought reminders that iOS will not deliver. Asks only when there are some.
+    func noteRemindersAreBlocked() async -> Bool {
+        guard !NotificationScheduler.noteRequests(notes: notes.notes, now: now()).isEmpty else { return false }
+        guard await requestAccess() else { return true }
+        NotificationScheduler.scheduleNoteReminders(notes: notes.notes)
+        return false
+    }
+
+    /// Both checks after a restore. The reminders go first: they may ask iOS, and a yes keeps Daily insights on.
+    func checkNotificationsAfterRestore() async -> (insightsOff: Bool, remindersOff: Bool) {
+        let remindersOff = await noteRemindersAreBlocked()
+        return (await confirmNotificationAccess(), remindersOff)
+    }
+
+    static let noteRemindersOffNote = "Your notes have reminders, but notifications are off for RhythmX. You can allow them in iPhone Settings."
 
     /// A Merge never touches settings, so on a first run nobody has picked the mode yet: the restore screen asks
     /// before onboarding ends. Replace brings the mode from the file, and with nothing added onboarding goes on.
@@ -884,9 +908,10 @@ struct RestoreView: View {
         stage = .done(BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: false))
         Task {
             // A restored Daily insights switch that iOS cannot fire goes back off, and the message says so.
-            if await model.confirmNotificationAccess() {
-                stage = .done(BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: true))
-            }
+            let (insightsOff, remindersOff) = await model.checkNotificationsAfterRestore()
+            guard insightsOff || remindersOff else { return }
+            let message = BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: insightsOff)
+            stage = .done(remindersOff ? "\(message) \(BackupViewModel.noteRemindersOffNote)" : message)
         }
     }
 }

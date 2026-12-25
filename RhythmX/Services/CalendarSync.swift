@@ -145,6 +145,11 @@ enum CalendarSyncPlanner {
     static let noteLookbackDays = 365
     static let noteLookaheadDays = 366
 
+    static func reachesNotes(on day: Date, today: Date, calendar: Calendar = .current) -> Bool {
+        let offset = calendar.dateComponents([.day], from: calendar.startOfDay(for: today), to: calendar.startOfDay(for: day)).day
+        return offset.map { (-noteLookbackDays...noteLookaheadDays).contains($0) } ?? false
+    }
+
     /// The events the app should have in its calendar for this data. Menopause events and archives never take
     /// part. Period days, the forecast's period days and fertile days are merged into one all-day run each; phase
     /// starts are single all-day items. A forecast period whose start has passed is left out, and so are the days
@@ -214,9 +219,7 @@ enum CalendarSyncPlanner {
         }
 
         for note in plan.notes where note.showsInAppleCalendar {
-            guard let day = note.date(calendar: calendar),
-                  let offset = calendar.dateComponents([.day], from: today, to: day).day,
-                  (-noteLookbackDays...noteLookaheadDays).contains(offset) else { continue }
+            guard let day = note.date(calendar: calendar), reachesNotes(on: day, today: today, calendar: calendar) else { continue }
             let text = note.text.split(whereSeparator: \.isNewline).joined(separator: " ")
             result.append(SyncItem(key: "note-\(note.id.uuidString)",
                                    title: discreet ? CalendarSyncTitles.title(.note, discreet: true, symbols: symbols) : text,
@@ -385,7 +388,8 @@ final class CalendarSync: ObservableObject {
     /// A removal in progress; overlapping triggers do not start a second one.
     private var removalInFlight = false
 
-    init(store: CalendarSyncStore? = nil, calendar: Calendar = .current) {
+    /// The calendar follows the time zone: the app can stay in memory through a flight.
+    init(store: CalendarSyncStore? = nil, calendar: Calendar = .autoupdatingCurrent) {
         self.store = store ?? EventKitCalendarStore(calendar: calendar)
         self.calendar = calendar
     }
@@ -590,7 +594,7 @@ final class EventKitCalendarStore: CalendarSyncStore {
     private let calendar: Calendar
     private let defaults: UserDefaults
 
-    init(calendar: Calendar = .current, defaults: UserDefaults = .standard) {
+    init(calendar: Calendar = .autoupdatingCurrent, defaults: UserDefaults = .standard) {
         self.calendar = calendar
         self.defaults = defaults
     }

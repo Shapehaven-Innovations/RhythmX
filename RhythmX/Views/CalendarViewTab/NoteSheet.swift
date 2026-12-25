@@ -79,6 +79,7 @@ struct NoteSheet: View {
         .tint(DS.Color.accent)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(hasChanges)
+        .onAppear(perform: checkReminderAccess)
     }
 
     private var header: some View {
@@ -178,7 +179,10 @@ struct NoteSheet: View {
     }
 
     private var canRemind: Bool { NotificationScheduler.canRemind(day: day) }
-    private var isSyncing: Bool { appSettings.calendarSyncOn && calendarSync.hasAccess && !calendarSync.accessDenied }
+    private var isSyncing: Bool {
+        appSettings.calendarSyncOn && calendarSync.hasAccess && !calendarSync.accessDenied
+            && CalendarSyncPlanner.reachesNotes(on: day, today: Date())
+    }
     private var showsSwitches: Bool { canRemind || isSyncing }
 
     private var switchesCard: some View {
@@ -208,6 +212,15 @@ struct NoteSheet: View {
             }
         }
         .tint(DS.Color.accent)
+    }
+
+    /// A reminder that is on (restored, or set before notifications were turned off) says so when it cannot fire.
+    private func checkReminderAccess() {
+        guard access == .edit, canRemind, draft.remindsDayBefore else { return }
+        NotificationScheduler.requestPermissionIfNeeded { granted in
+            remindersDenied = !granted
+            if granted { NotificationScheduler.scheduleNoteReminders(notes: noteStore.notes) }
+        }
     }
 
     /// Turning it on asks iOS first; refused, it goes back off and says why.
