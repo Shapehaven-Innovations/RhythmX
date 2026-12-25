@@ -176,6 +176,24 @@ final class CycleOverviewTests: XCTestCase {
 
     // MARK: Coming up
 
+    /// A chosen 28 days and a positive test on day 22: ovulation on day 23, not on day 16.
+    func testOvulationFollowsATestAndIsLeftOutWhenHidden() throws {
+        let made = CycleFixture.make([28, 28, 28], runningStart: day(-21))
+        var events = made.events
+        let index = try XCTUnwrap(events.firstIndex { calendar.isDate($0.date, inSameDayAs: day(0)) })
+        events[index].tags = "Planning:Ovulation Test Positive"
+        events = RunningCycleEstimate.apply(events: events, estimate: RunningCycleEstimate(start: day(-21), length: 28, isChosen: true))
+        let history = CycleHistory.make(events: events, archivedBlocks: made.blocks)
+        let snapshot = PhaseWidgetSnapshot.make(events: events, archived: made.blocks, today: today)
+        func make(hides: Bool) throws -> CycleOverview {
+            try XCTUnwrap(CycleOverview.make(history: history, events: events, snapshot: snapshot, mode: .cycle, today: today, hidesOvulation: hides))
+        }
+        let overview = try make(hides: false)
+        XCTAssertEqual(overview.upcoming.first { $0.kind == .ovulation }?.date, day(1))
+        XCTAssertEqual(overview.wheel.filter { $0.phase == .ovulation }.map(\.day), [22, 23, 24])
+        XCTAssertNil(try make(hides: true).upcoming.first { $0.kind == .ovulation })
+    }
+
     private func moods(_ cycles: Range<Int>) -> [CycleFixture.Tag] { cycles.map { .init(cycle: $0, day: 23, raw: "Mood:Mood Swings") } }
 
     func testComingUpIsSortedByDateWithHerUsualDaysThePeriodAndOvulation() throws {

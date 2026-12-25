@@ -75,26 +75,30 @@ struct CycleOverview: Equatable {
     /// "Luteal, estimated": the period is logged, the phases after it are worked out.
     var phaseLine: String { phase.rawValue.capitalized + (phase == .menstrual ? "" : ", estimated") }
 
-    /// nil without a running cycle.
+    /// nil without a running cycle. `hidesOvulation`: `FertileOverrides.hidesEstimate`.
     static func make(history: CycleHistory, events: [Event], snapshot: PhaseWidgetSnapshot, mode: TrackingMode, today: Date,
-                     calendar: Calendar = .current) -> CycleOverview? {
+                     hidesOvulation: Bool = false, calendar: Calendar = .current) -> CycleOverview? {
         guard mode != .menopause, let day = snapshot.cycleDay, let phase = snapshot.phase, let start = snapshot.cycleStartDate else { return nil }
         let length = snapshot.cycleLength ?? snapshot.averageCycleLength ?? day
+        // As the Calendar has it: a test can have moved it.
+        let ovulationDay = RunningCycleEstimate.ovulationDay(in: events, calendar: calendar) ?? CycleGenerator.ovulationDay(cycleLength: length)
         let soFar = loggedDays(events: events, start: start, through: day, calendar: calendar)
         return CycleOverview(
-            day: day, length: length, phase: phase, wheel: wheel(day: day, length: length),
+            day: day, length: length, phase: phase, wheel: wheel(day: day, length: length, ovulationDay: ovulationDay),
             periodLine: periodLine(until: snapshot.daysUntilNext, late: snapshot.overdueDays),
-            upcoming: upcoming(history: history, snapshot: snapshot, mode: mode, today: today, calendar: calendar),
+            upcoming: upcoming(history: history, snapshot: snapshot, ovulationDay: hidesOvulation ? nil : ovulationDay, mode: mode,
+                               today: today, calendar: calendar),
             bars: history.cycles.map { Bar(start: $0.start, length: $0.length) },
             soFar: soFar.days, soFarLine: soFar.line)
     }
 
     // MARK: - Wheel
 
-    static func wheel(day today: Int, length: Int) -> [WheelDay] {
+    static func wheel(day today: Int, length: Int, ovulationDay: Int? = nil) -> [WheelDay] {
         let total = max(length, today)
         // The expected length places the phases; the days a period is late by are luteal.
-        let ranges = CycleGenerator.phaseRanges(cycleLength: length).map { ($0.0, $0.0 == .luteal ? $0.1.lowerBound..<max($0.1.lowerBound, total) : $0.1) }
+        let ovulationDay = ovulationDay ?? CycleGenerator.ovulationDay(cycleLength: length)
+        let ranges = CycleGenerator.phaseRanges(cycleLength: length, ovulationDay: ovulationDay).map { ($0.0, $0.0 == .luteal ? $0.1.lowerBound..<max($0.1.lowerBound, total) : $0.1) }
         func phase(_ day: Int) -> Event.EventType { ranges.first { $0.1.contains(day - 1) }?.0 ?? .luteal }
         // Today carries its own phase's moon. In a short cycle another moon can fall next to it: that one is left out.
         let moons = Set(ranges.filter { $0.0 != phase(today) && !$0.1.isEmpty }.map { ($0.1.lowerBound + 1 + $0.1.upperBound + 1) / 2 }
@@ -130,8 +134,8 @@ struct CycleOverview: Equatable {
 
     // MARK: - Coming up
 
-    private static func upcoming(history: CycleHistory, snapshot: PhaseWidgetSnapshot, mode: TrackingMode, today: Date,
-                                 calendar: Calendar) -> [Upcoming] {
+    private static func upcoming(history: CycleHistory, snapshot: PhaseWidgetSnapshot, ovulationDay: Int?, mode: TrackingMode,
+                                 today: Date, calendar: Calendar = .current) -> [Upcoming] {
         guard let day = snapshot.cycleDay, let start = snapshot.cycleStartDate else { return [] }
         let length = snapshot.cycleLength ?? snapshot.averageCycleLength ?? day
         if let late = snapshot.overdueDays {
@@ -142,12 +146,14 @@ struct CycleOverview: Equatable {
         func date(_ days: Int, after start: Date) -> Date? { calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: start)) }
 
         var rows: [Upcoming] = []
-        let ovulation = CycleGenerator.ovulationDay(cycleLength: length) - 1
         if let next = snapshot.nextPeriodDate {
             rows.append(Upcoming(kind: .period, title: "Period may start", detail: spreadLine(history: history, length: length),
                                  phase: .menstrual, date: calendar.startOfDay(for: next)))
         }
-        if let when = day <= ovulation ? date(ovulation, after: start) : snapshot.nextPeriodDate.flatMap({ date(ovulation, after: $0) }) {
+        // The next cycle's is counted from her usual length.
+        let nextOvulation = CycleGenerator.ovulationDay(cycleLength: snapshot.averageCycleLength ?? length)
+        if let ovulationDay, let when = day < ovulationDay ? date(ovulationDay - 1, after: start)
+            : snapshot.nextPeriodDate.flatMap({ date(nextOvulation - 1, after: $0) }) {
             rows.append(Upcoming(kind: .ovulation, title: "Ovulation may be near", detail: "Estimate only", phase: .ovulation, date: when))
         }
         rows += usualDays(history: history, after: day, length: length).compactMap { usual -> Upcoming? in

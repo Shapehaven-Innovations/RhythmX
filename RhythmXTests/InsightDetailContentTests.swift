@@ -12,11 +12,11 @@ final class InsightDetailContentTests: XCTestCase {
 
     private func make(_ kind: DailyInsightTile.Kind, mode: TrackingMode, phase: Event.EventType? = .luteal,
                       day: Int? = 26, length: Int = 28, weeks: [Int] = [], choices: [TagPick]? = nil,
-                      patternPick: TagPick? = nil, kinds: Set<ShareCard.Kind>? = nil) -> InsightDetailContent {
+                      patternPick: TagPick? = nil, kinds: Set<ShareCard.Kind>? = nil, band: ClosedRange<Double>? = nil) -> InsightDetailContent {
         InsightDetailContent.make(tile: DailyInsightTile(kind: kind, title: "Title", body: "Body"), mode: mode,
                                   phase: phase, cycleDay: day, cycleLength: length, hotFlashWeeks: weeks,
                                   choices: choices ?? [bloating, cravings, tender, fatigue], patternPick: patternPick,
-                                  shareKinds: kinds ?? allKinds)
+                                  fertileBand: band, shareKinds: kinds ?? allKinds)
     }
 
     func testCycleShowsTheHormoneCurveAtTodayWithoutTheFertileBand() {
@@ -27,9 +27,12 @@ final class InsightDetailContentTests: XCTestCase {
     }
 
     func testPlanningShowsTheFertileBandAndTheBirthControlLine() {
-        let content = make(.cycleDay, mode: .planning, phase: .follicular, day: 6)
-        XCTAssertEqual(content.chart, .hormones(day: 6, length: 28, fertileBand: 10...17))
+        // The window the other screens show, wherever a test or her own days put it.
+        let content = make(.cycleDay, mode: .planning, phase: .follicular, day: 6, band: 17...24)
+        XCTAssertEqual(content.chart, .hormones(day: 6, length: 28, fertileBand: 17...24))
         XCTAssertTrue(content.showsFertilityLine)
+        XCTAssertEqual(make(.cycleDay, mode: .planning, day: 6).chart, .hormones(day: 6, length: 28, fertileBand: nil),
+                       "no shading while the window is hidden")
     }
 
     func testTheFertileTileAlwaysCarriesTheBirthControlLine() {
@@ -93,7 +96,7 @@ final class InsightDetailContentTests: XCTestCase {
             let content = InsightDetailContent.make(
                 tile: tile, mode: .cycle, phase: phase, cycleDay: 26, cycleLength: 28, hotFlashWeeks: [],
                 choices: [sweet, fatigue], patternPick: nil, leadingPicks: TagFormLogic.headlineSymptoms(for: phase),
-                shareKinds: allKinds)
+                fertileBand: nil, shareKinds: allKinds)
             XCTAssertEqual(content.chips.count, 3)
             // Ovulation names two symptoms, so her own history fills the last chip.
             let named = TagFormLogic.headlineSymptoms(for: phase)
@@ -106,7 +109,7 @@ final class InsightDetailContentTests: XCTestCase {
         let content = InsightDetailContent.make(
             tile: DailyInsightTile(kind: .cycleDay, title: "Title", body: "Body"), mode: .cycle, phase: .luteal, cycleDay: 26,
             cycleLength: 28, hotFlashWeeks: [], choices: [sweet, fatigue], patternPick: nil,
-            leadingPicks: [cravings], shareKinds: allKinds)
+            leadingPicks: [cravings], fertileBand: nil, shareKinds: allKinds)
         XCTAssertEqual(content.chips, [sweet, fatigue])
     }
 

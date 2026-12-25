@@ -59,6 +59,14 @@ struct RunningCycleEstimate: Codable, Equatable {
         return latest(.peak) ?? latest(.positive)
     }
 
+    /// The ovulation day the running cycle is laid out with, counted from 1; nil without one.
+    static func ovulationDay(in events: [Event], calendar: Calendar = .current) -> Int? {
+        guard let start = layout(of: events, calendar: calendar)?.start,
+              let first = events.filter({ $0.eventType == .ovulation && $0.effectiveMode != .menopause }).map(\.date).min(),
+              let offset = calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: first)).day else { return nil }
+        return offset + 2
+    }
+
     /// The estimate for a cycle that has none stored. With a test already in it, what came before is unknown, so its
     /// length is kept.
     static func derived(from events: [Event], calendar: Calendar = .current) -> RunningCycleEstimate? {

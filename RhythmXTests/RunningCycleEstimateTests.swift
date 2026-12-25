@@ -165,6 +165,63 @@ final class RunningCycleEstimateTests: XCTestCase {
         XCTAssertEqual(length(store.events), 27)
     }
 
+    /// Moving a late test one day on in the phase tag editor: clearing the old day must not take the new one with it.
+    func testEditingSeveralDaysAtOnceKeepsEveryTag() throws {
+        let store = EventStore(preview: true)
+        store.replaceAll(cycle(), estimate: estimate())
+        store.add(Event(id: "late", eventType: .luteal, date: day(29), note: Event.lateDayNote))
+        store.logTag(positive, on: day(29), mode: .planning)
+        let from = try XCTUnwrap(store.events.first { offset($0) == 29 }), to = try XCTUnwrap(store.events.first { offset($0) == 30 })
+        store.setTags([from.id: "", to.id: positive])
+        XCTAssertEqual(store.events.filter { !$0.tags.isEmpty }.map(offset), [30])
+        XCTAssertEqual(ovulation(store.events), [30, 31, 32])
+
+        store.replaceAll(cycle(), estimate: estimate())
+        store.logTag(positive, on: day(17), mode: .planning)
+        let test = try XCTUnwrap(store.events.first { offset($0) == 17 }), next = try XCTUnwrap(store.events.first { offset($0) == 18 })
+        store.setTags([test.id: "", next.id: "Mood:Calm"])
+        XCTAssertEqual(ovulation(store.events), ovulation(cycle()), "no day keeps the phase the test gave it")
+        XCTAssertEqual(store.events.first { offset($0) == 18 }?.tags, "Mood:Calm")
+    }
+
+    func testDeletingTheLastDayOfATestedCycleKeepsTheEarlierEstimate() throws {
+        let store = EventStore(preview: true)
+        store.replaceAll(cycle(), estimate: estimate())
+        store.logTag(positive, on: day(17), mode: .planning)
+        store.delete(try XCTUnwrap(store.events.first { offset($0) == 30 }))
+        XCTAssertEqual(store.currentEstimate?.length, 28)
+        store.clearTag(positive, on: day(17))
+        XCTAssertEqual(length(store.events), 28)
+    }
+
+    func testDeletingTheFirstDayKeepsHerLength() throws {
+        let store = EventStore(preview: true)
+        store.replaceAll(cycle(), estimate: estimate(chosen: true))
+        store.delete(try XCTUnwrap(store.events.first { offset($0) == 0 }))
+        XCTAssertEqual(store.chosenLength, 27, "the cycle starts a day later and ends on the same day")
+        store.logTag(positive, on: day(17), mode: .planning)
+        XCTAssertEqual(length(store.events), 28, "counted from the old first day: the next period stays")
+        XCTAssertEqual(ovulation(store.events), [17, 18, 19])
+    }
+
+    /// Onboarding and earlier versions store no estimate. The widget can log a test while the app is closed.
+    func testAWidgetTestAfterALaunchMovesTheNextPeriod() throws {
+        EventStore(preview: true).replaceAll(cycle())
+        _ = EventStore()
+        var onDisk = cycle([17: positive])
+        onDisk[17].id = "test"
+        AppGroup.defaults.set(try JSONEncoder().encode(onDisk), forKey: PersistenceKeys.events)
+        let relaunched = EventStore()
+        XCTAssertEqual(ovulation(relaunched.events), [17, 18, 19])
+        XCTAssertEqual(length(relaunched.events), 31)
+    }
+
+    func testAFreshStretchKeepsThePickedLength() {
+        let store = EventStore(preview: true)
+        store.generateCycleEvents(startDate: start, cycleLength: 33)
+        XCTAssertEqual(store.chosenLength, 33)
+    }
+
     func testChosenLengthInTheStore() {
         let store = EventStore(preview: true)
         store.replaceAll(cycle([17: positive]), estimate: estimate(chosen: true))
@@ -234,7 +291,10 @@ final class RunningCycleEstimateTests: XCTestCase {
     func testWhenTheRunningWindowIsHidden() {
         let varied = [block(-87, 24), block(-63, 28), block(-35, 35)]
         XCTAssertTrue(CycleForecast.hidesRunningWindow(events: cycle(), archivedBlocks: varied))
-        XCTAssertFalse(CycleForecast.hidesRunningWindow(events: cycle([17: positive]), archivedBlocks: varied), "a test placed it")
+        let tested = RunningCycleEstimate.apply(events: cycle([17: positive]), estimate: estimate(chosen: true))
+        XCTAssertFalse(CycleForecast.hidesRunningWindow(events: tested, archivedBlocks: varied), "a test placed it")
+        let tooLate = RunningCycleEstimate.apply(events: cycle([27: positive]), estimate: estimate(chosen: true))
+        XCTAssertTrue(CycleForecast.hidesRunningWindow(events: tooLate, archivedBlocks: varied), "this test placed nothing")
         XCTAssertFalse(CycleForecast.hidesRunningWindow(events: cycle(), archivedBlocks: []))
         XCTAssertTrue(CycleForecast.hidesRunningWindow(events: CycleGenerator.events(startDate: start, cycleLength: 44), archivedBlocks: []))
         XCTAssertTrue(CycleForecast.hidesRunningWindow(events: CycleGenerator.events(startDate: start, cycleLength: 20), archivedBlocks: []))

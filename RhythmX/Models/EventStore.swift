@@ -60,11 +60,8 @@ class EventStore: ObservableObject {
         if let idx = events.firstIndex(where: { $0.id == event.id }) {
             let before = events
             changedEvent = events.remove(at: idx)
-            if !followTest(since: before), let layout = RunningCycleEstimate.layout(of: events),
-               let old = RunningCycleEstimate.layout(of: before), layout.length != old.length {
-                // She took the last day away: that is the length from now on.
-                runningEstimate?.length = layout.length
-            }
+            keepEstimate(afterDeletingFrom: before)
+            followTest(since: before)
             saveToUserDefaults()
         }
     }
@@ -83,11 +80,27 @@ class EventStore: ObservableObject {
         }
     }
 
+    /// Saves the tags typed for several days (event id to tags) as one change. One by one, clearing an ovulation test
+    /// on the first day could drop a later day before its own tags were saved.
+    func setTags(_ edits: [String: String]) {
+        let before = events
+        events = events.map { event in
+            guard let tags = edits[event.id] else { return event }
+            var event = event
+            event.tags = tags
+            event.pruneIntensities()
+            return event
+        }
+        followTest(since: before)
+        saveToUserDefaults()
+    }
+
     // MARK: - Generate cycle events
     /// Replaces the cycle events with a freshly generated cycle. Menopause entries are kept: they belong
     /// to no cycle, and the Menopause archive prompt promises that the last week stays.
     func generateCycleEvents(startDate: Date, cycleLength: Int = 28) {
-        runningEstimate = nil
+        // The length was picked on the sheet.
+        runningEstimate = RunningCycleEstimate(start: startDate.startOfDay, length: cycleLength, isChosen: true)
         events = menopauseEvents + CycleGenerator.events(startDate: startDate, cycleLength: cycleLength)
         // Save after generation
         saveToUserDefaults()
@@ -119,6 +132,12 @@ class EventStore: ObservableObject {
         } else {
             rephased = CycleGenerator.rephased(events)
         }
+        defer {
+            // Kept now, before a test: one logged from the widget while the app is closed then finds it.
+            if storedEstimate == nil, RunningCycleEstimate.testOffset(in: events) == nil {
+                RunningCycleEstimate.derived(from: events).map { runningEstimate = $0 }
+            }
+        }
         guard rephased.map(\.id) != events.map(\.id)
                 || zip(rephased, events).contains(where: { $0.eventType != $1.eventType || $0.note != $1.note }) else { return }
         events = rephased
@@ -138,6 +157,18 @@ class EventStore: ObservableObject {
 
     /// The running cycle's length when she set it herself.
     var chosenLength: Int? { storedEstimate.flatMap { $0.isChosen ? $0.length : nil } }
+
+    /// A deleted first day moves the start and leaves the end; a deleted last day gives the cycle a new length, unless
+    /// an ovulation test sets where it ends.
+    private func keepEstimate(afterDeletingFrom before: [Event]) {
+        guard var estimate = runningEstimate, let old = RunningCycleEstimate.layout(of: before),
+              old.start == estimate.start.startOfDay, let new = RunningCycleEstimate.layout(of: events) else { return }
+        let moved = Calendar.current.dateComponents([.day], from: old.start, to: new.start).day ?? 0
+        estimate = RunningCycleEstimate(start: new.start, length: estimate.length - moved, isChosen: estimate.isChosen)
+        let endMoved = new.length + moved != old.length
+        if endMoved, estimate.isChosen || RunningCycleEstimate.testOffset(in: before) == nil { estimate.length = new.length }
+        runningEstimate = estimate
+    }
 
     /// Lays the running cycle out again when a change since `before` logged, moved or removed the ovulation test that
     /// places it. The caller saves. Returns whether the test changed.

@@ -141,7 +141,8 @@ struct TodayView: View {
                     if mode != .menopause {
                         let history = CycleHistory.make(events: myEvents.events, archivedBlocks: archivedDataStore.archivedBlocks)
                         let cards = PhaseNow.cards(history: history, overview: CycleOverview.make(
-                            history: history, events: myEvents.events, snapshot: snapshot, mode: mode, today: today))
+                            history: history, events: myEvents.events, snapshot: snapshot, mode: mode, today: today,
+                            hidesOvulation: fertileStore.overrides.hidesEstimate == true))
                         if !cards.isEmpty {
                             PhaseNowCards(cards: cards, onOpen: open)
                                 .padding(.top, DS.Spacing.lg)
@@ -347,7 +348,8 @@ struct TodayView: View {
                          archivedBlocks: archivedDataStore.archivedBlocks, insights: insights,
                          facts: facts, snapshot: snapshot, hotFlashWeeks: hotFlashWeeks,
                          sharerName: appSettings.sharerName, today: today,
-                         sleep: appSettings.healthReadSleep ? healthSync.importedSleep : [:])
+                         sleep: appSettings.healthReadSleep ? healthSync.importedSleep : [:],
+                         overrides: fertileStore.overrides)
     }
 
     /// The link on a "Your phase now" card.
@@ -367,7 +369,8 @@ struct TodayView: View {
     static func detailModel(tile: DailyInsightTile, mode: TrackingMode, events: [Event], archivedBlocks: [ArchivedDataBlock],
                             insights: DailyInsights?, facts: InsightFacts, snapshot: PhaseWidgetSnapshot,
                             hotFlashWeeks: [Int], sharerName: String, today: Date,
-                            sleep: [Date: TimeInterval] = [:]) -> DailyInsightDetailModel {
+                            sleep: [Date: TimeInterval] = [:],
+                            overrides: FertileOverrides = FertileOverrides()) -> DailyInsightDetailModel {
         let phase = mode == .menopause ? nil : snapshot.phase
         let cycleBlocks = archivedBlocks.filter { $0.effectiveMode != .menopause }
         let modeEvents = events.filter { ($0.effectiveMode == .menopause) == (mode == .menopause) }
@@ -394,16 +397,23 @@ struct TodayView: View {
         let cards = ShareCardModel.cards(for: ShareCardInput(
             mode: mode, insights: insights ?? TemplateInsightWriter().insights(for: facts), facts: facts,
             fertileToday: snapshot.isFertileToday, fertileStartsIn: snapshot.fertileStartsIn, sharerName: sharerName))
+        let window = PlanningInsights.make(events: modeEvents, overrides: overrides, today: today).fertileWindow
+        let band = window.flatMap { window -> ClosedRange<Double>? in
+            guard let start = snapshot.cycleStartDate?.startOfDay else { return nil }
+            func day(_ date: Date) -> Double { Double((Calendar.current.dateComponents([.day], from: start, to: date).day ?? 0) + 1) }
+            return day(window.lowerBound)...day(window.upperBound)
+        }
         let content = InsightDetailContent.make(
             tile: tile, mode: mode, phase: phase, cycleDay: snapshot.cycleDay,
             cycleLength: snapshot.cycleLength ?? snapshot.averageCycleLength ?? 28, hotFlashWeeks: hotFlashWeeks,
-            choices: choices, patternPick: patternPick, leadingPicks: leading, shareKinds: Set(cards.map(\.kind)))
+            choices: choices, patternPick: patternPick, leadingPicks: leading, fertileBand: band, shareKinds: Set(cards.map(\.kind)))
         var model = DailyInsightDetailModel(tile: tile, content: content, facts: facts, mode: mode, phase: phase,
                                             today: today, shareCard: cards.first { $0.kind == content.shareKind }, history: history)
         if let history, let day = snapshot.cycleDay {
             if tile.kind == .cycleDay {
                 model.flow = FlowInsights.make(history: history, events: events)
-                model.overview = CycleOverview.make(history: history, events: events, snapshot: snapshot, mode: mode, today: today)
+                model.overview = CycleOverview.make(history: history, events: events, snapshot: snapshot, mode: mode, today: today,
+                                                    hidesOvulation: overrides.hidesEstimate == true)
             } else if tile.kind == .energy {
                 model.energy = EnergyStory.make(history: history, cycleDay: day,
                                                 cycleLength: snapshot.cycleLength ?? snapshot.averageCycleLength ?? day, sleep: sleep, today: today)

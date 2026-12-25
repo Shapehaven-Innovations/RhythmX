@@ -38,10 +38,11 @@ struct InsightDetailContent: Equatable {
     ///   - patternPick: the tag of the day's top pattern; it leads on the pattern tile.
     ///   - leadingPicks: the tags the tile itself is about (the symptoms Possible today names, the energy tags on
     ///     Your energy); they lead, so the chips and the main button match what is above them.
+    ///   - fertileBand: the fertile window every screen shows, in cycle days; nil when there is none or it is hidden.
     ///   - shareKinds: the cards Share offers today (`ShareCardModel.cards`).
     static func make(tile: DailyInsightTile, mode: TrackingMode, phase: Event.EventType?, cycleDay: Int?,
                      cycleLength: Int, hotFlashWeeks: [Int], choices: [TagPick], patternPick: TagPick?,
-                     leadingPicks: [TagPick] = [], shareKinds: Set<ShareCard.Kind>) -> InsightDetailContent {
+                     leadingPicks: [TagPick] = [], fertileBand: ClosedRange<Double>? = nil, shareKinds: Set<ShareCard.Kind>) -> InsightDetailContent {
         let chart: Chart
         let eyebrow: String
         if mode == .menopause {
@@ -50,7 +51,7 @@ struct InsightDetailContent: Equatable {
             eyebrow = "Menopause · This week"
         } else if let day = cycleDay {
             let length = HormoneCurve.clampedLength(cycleLength)
-            let band = mode == .planning || tile.kind == .fertile ? HormoneCurve.fertileBand(length: length) : nil
+            let band = mode == .planning || tile.kind == .fertile ? fertileBand?.clamped(to: 1...Double(length)) : nil
             chart = .hormones(day: min(day, length), length: length, fertileBand: band)
             // The period is logged; the phases after it are worked out.
             let isEstimate = phase != .menstrual && (tile.kind == .possibleToday || tile.kind == .energy)

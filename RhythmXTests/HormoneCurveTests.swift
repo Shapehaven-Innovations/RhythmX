@@ -80,12 +80,6 @@ final class HormoneCurveTests: XCTestCase {
         XCTAssertEqual(HormoneCurve.samples(length: 10).last?.day, 20)
     }
 
-    func testFertileBandMatchesTheAppsFertileWindow() {
-        // Ovulation phase days 15 to 17 (21 to 23 of 35), and five days before the first of them (FertileWindow.autoDays).
-        XCTAssertEqual(HormoneCurve.fertileBand(length: 28), 10...17)
-        XCTAssertEqual(HormoneCurve.fertileBand(length: 35), 16...23)
-    }
-
     func testVoiceOverSummarySaysWhereTodayIsInPlainWords() {
         XCTAssertEqual(HormoneCurve.summary(day: 26, length: 28),
                        "Typical pattern, estimates only. Day 26 of 28: progesterone is usually falling.")

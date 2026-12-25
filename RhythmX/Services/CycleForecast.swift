@@ -65,10 +65,11 @@ struct CycleForecast: Equatable {
     }
 
     /// Whether the running cycle's fertile window is too uncertain to show: cycles that vary too much, or a length
-    /// outside 21 to 40 days. An ovulation test places it whatever the lengths.
+    /// outside 21 to 40 days. An ovulation test that places it shows it whatever the lengths.
     static func hidesRunningWindow(events: [Event], archivedBlocks: [ArchivedDataBlock], calendar: Calendar = .current) -> Bool {
-        guard let running = RunningCycleEstimate.layout(of: events, calendar: calendar),
-              RunningCycleEstimate.testOffset(in: events, calendar: calendar) == nil else { return false }
+        guard let running = RunningCycleEstimate.layout(of: events, calendar: calendar) else { return false }
+        if let test = RunningCycleEstimate.testOffset(in: events, calendar: calendar),
+           RunningCycleEstimate.ovulationDay(in: events, calendar: calendar) == test + 2 { return false }
         let lengths = CycleLength.usable(CycleLength.finished(events: events, blocks: archivedBlocks, calendar: calendar))
         return !fertileLengths.contains(running.length) || tooVariable(lengths)
     }

@@ -235,13 +235,7 @@ private struct PhaseTagEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        for event in phaseEvents {
-                            if let newTags = editingTags[event.id] {
-                                var updated = event
-                                updated.tags = newTags
-                                myEvents.update(updated)
-                            }
-                        }
+                        myEvents.setTags(editingTags)
                         dismiss()
                     }
                     .font(DS.Font.label.weight(.semibold))

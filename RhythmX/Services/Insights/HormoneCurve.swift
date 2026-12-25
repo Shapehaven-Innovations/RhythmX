@@ -121,14 +121,6 @@ enum HormoneCurve {
                       xFraction: Double(day - 1) / Double(length - 1))
     }
 
-    /// The typical fertile window in cycle days: the ovulation phase days and the five days before the first
-    /// of them, as `FertileWindow.autoDays` marks them.
-    static func fertileBand(length: Int) -> ClosedRange<Double> {
-        let ovulation = CycleGenerator.phaseRanges(cycleLength: clampedLength(length)).first { $0.0 == .ovulation }?.1 ?? 14..<17
-        let first = Double(ovulation.lowerBound + 1)
-        return (first - Double(FertileWindow.daysBeforeOvulation))...Double(ovulation.upperBound)
-    }
-
     /// The chart read aloud (VoiceOver).
     static func summary(day: Int, length: Int) -> String {
         let marker = marker(day: day, length: length)
