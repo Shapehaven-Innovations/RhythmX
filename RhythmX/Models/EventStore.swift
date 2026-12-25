@@ -181,10 +181,14 @@ class EventStore: ObservableObject {
         return true
     }
 
-    /// After a merge: the file's estimate, when the phone has none for the same running cycle.
+    /// After a merge: the file's estimate for the same running cycle, unless she chose the length on this phone. Between
+    /// two estimates the longer one stays. A file without one (an earlier version) counts by the merged days; with a
+    /// test in them their length says nothing about the estimate, and the phone's stays.
     func adoptEstimate(_ estimate: RunningCycleEstimate?) {
-        guard storedEstimate == nil, let estimate,
+        let merged = RunningCycleEstimate.derived(from: events).flatMap { $0.isChosen ? nil : $0 }
+        guard let estimate = estimate ?? merged,
               RunningCycleEstimate.layout(of: events)?.start == estimate.start.startOfDay else { return }
+        if let own = storedEstimate, own.isChosen || (!estimate.isChosen && own.length >= estimate.length) { return }
         runningEstimate = estimate
     }
 

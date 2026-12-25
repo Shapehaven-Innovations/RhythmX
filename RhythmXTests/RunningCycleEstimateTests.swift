@@ -273,6 +273,29 @@ final class RunningCycleEstimateTests: XCTestCase {
         }
     }
 
+    /// A new phone: the period was logged again in onboarding (28 days, not chosen), then the backup is merged in.
+    func testMergeOntoOnboardingDataKeepsTheFilesLength() {
+        let store = EventStore(preview: true), archive = ArchivedDataStore(), settings = AppSettings()
+        let long = CycleGenerator.events(startDate: start, cycleLength: 33)
+        func merge(_ estimate: RunningCycleEstimate?, onto phone: RunningCycleEstimate) -> Int {
+            store.replaceAll(CycleGenerator.events(startDate: start, cycleLength: phone.length), estimate: phone)
+            BackupService.restore(BackupPayload(events: long, archivedBlocks: [], settings: settings.settingsSnapshot(), runningCycleEstimate: estimate),
+                                  mode: .merge, events: store, archived: archive, settings: settings)
+            return length(store.events)
+        }
+        XCTAssertEqual(merge(estimate(chosen: true, length: 33), onto: estimate()), 33)
+        XCTAssertEqual(store.chosenLength, 33)
+        XCTAssertEqual(merge(nil, onto: estimate()), 33, "an older file without the field")
+        store.replaceAll(cycle(), estimate: estimate())
+        store.logTag(positive, on: day(17), mode: .planning)
+        BackupService.restore(BackupPayload(events: cycle(), archivedBlocks: [], settings: settings.settingsSnapshot()),
+                              mode: .merge, events: store, archived: archive, settings: settings)
+        store.clearTag(positive, on: day(17))
+        XCTAssertEqual(length(store.events), 28, "an older file never replaces the estimate from before a test")
+        XCTAssertEqual(merge(estimate(length: 33), onto: estimate(chosen: true, length: 30)), 30, "a length chosen on the phone wins")
+        XCTAssertEqual(store.chosenLength, 30)
+    }
+
     func testABackupWithoutTheFieldStillOpens() throws {
         let payload = BackupPayload(events: cycle(), archivedBlocks: [], settings: AppSettings().settingsSnapshot())
         XCTAssertFalse((String(bytes: try JSONEncoder().encode(payload), encoding: .utf8) ?? "").contains("runningCycleEstimate"), "left out when nil")

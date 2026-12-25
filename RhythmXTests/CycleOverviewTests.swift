@@ -274,6 +274,21 @@ final class CycleOverviewTests: XCTestCase {
 
     /// Your cycle writes light and heavy days under its bars, so each finished cycle must match one.
     @MainActor
+    func testAFertileDayFromAnEarlierCycleShadesNothing() throws {
+        let made = CycleFixture.make([28, 28], runningStart: day(-9))
+        let facts = InsightFacts.make(events: made.events, archivedBlocks: made.blocks, mode: .planning, today: today)
+        func chart(marked: Int) throws -> InsightDetailContent.Chart {
+            let overrides = FertileOverrides(added: [FertileWindow.dayKey(day(marked))], hidesEstimate: true)
+            return TodayView.detailModel(
+                tile: try XCTUnwrap(TemplateInsightWriter.cycleDay(facts)), mode: .planning, events: made.events, archivedBlocks: made.blocks,
+                insights: nil, facts: facts, snapshot: PhaseWidgetSnapshot.make(events: made.events, archived: made.blocks, today: today),
+                hotFlashWeeks: [], sharerName: "", today: today, overrides: overrides).content.chart
+        }
+        XCTAssertEqual(try chart(marked: -50), .hormones(day: 10, length: 28, fertileBand: nil))
+        XCTAssertEqual(try chart(marked: 2), .hormones(day: 10, length: 28, fertileBand: 12...12))
+    }
+
+    @MainActor
     func testYourCycleSheetCarriesHerFlow() throws {
         let now = Date()
         let rich = CycleFixture.rich(today: now)

@@ -401,7 +401,9 @@ struct TodayView: View {
         let band = window.flatMap { window -> ClosedRange<Double>? in
             guard let start = snapshot.cycleStartDate?.startOfDay else { return nil }
             func day(_ date: Date) -> Double { Double((Calendar.current.dateComponents([.day], from: start, to: date).day ?? 0) + 1) }
-            return day(window.lowerBound)...day(window.upperBound)
+            let band = day(window.lowerBound)...day(window.upperBound)
+            // Fertile days she marked in an earlier cycle are not on this chart.
+            return band.overlaps(1...Double(snapshot.cycleLength ?? 28)) ? band : nil
         }
         let content = InsightDetailContent.make(
             tile: tile, mode: mode, phase: phase, cycleDay: snapshot.cycleDay,
