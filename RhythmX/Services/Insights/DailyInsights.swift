@@ -25,14 +25,18 @@ struct DailyInsightTile: Codable, Equatable, Identifiable {
     var symbols: [String]
     /// True when the body was written on this device by Apple Intelligence (the "Written on this device" label).
     var isAI: Bool
+    /// Your energy only: the counts its text was written from.
+    var energy: EnergyHistory.Counts?
 
-    init(kind: Kind, title: String, body: String, symbols: [String] = [], isAI: Bool = false) {
+    init(kind: Kind, title: String, body: String, symbols: [String] = [], isAI: Bool = false,
+         energy: EnergyHistory.Counts? = nil) {
         self.id = kind.rawValue
         self.kind = kind
         self.title = title
         self.body = body
         self.symbols = symbols
         self.isAI = isAI
+        self.energy = energy
     }
 }
 

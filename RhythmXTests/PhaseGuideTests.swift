@@ -27,6 +27,7 @@ final class PhaseGuideTests: XCTestCase {
             XCTAssertFalse(e.timing.isEmpty)
             XCTAssertTrue(e.timing[0].hasPrefix("Approximate Timing"))
             XCTAssertGreaterThanOrEqual(e.sections.count, 3)
+            XCTAssertEqual(e.sections.last?.title, "Sources")
             XCTAssertTrue(e.sections.allSatisfy { !$0.lines.isEmpty })
         }
     }

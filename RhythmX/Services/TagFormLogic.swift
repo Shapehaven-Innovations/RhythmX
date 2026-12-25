@@ -219,9 +219,15 @@ enum TagFormLogic {
     static let phaseSymptomSuggestions: [Event.EventType: [String]] = [
         .menstrual:  ["Cramps", "Bloating", "Fatigue", "Headache", "Irritable"],
         .follicular: ["Increased Energy", "Clearer Thinking", "Higher Libido"],
-        .ovulation:  ["Mittelschmerz", "Bloating", "Mild Cramping"],
+        .ovulation: ["Mittelschmerz", "Bloating"],
         .luteal:     ["Mood Swings", "Breast Tenderness", "Food Cravings", "PMS"]
     ]
+
+    /// The symptoms the Possible today tile names for `phase`, most common first.
+    static func headlineSymptoms(for phase: Event.EventType?) -> [TagPick] {
+        (phase.flatMap { phaseSymptomSuggestions[$0] } ?? []).prefix(3)
+            .map { TagPick(category: suggestionCategory($0), value: $0) }
+    }
 
     /// Suggestions go under Symptom unless they are a known mood tag (e.g. "Mood Swings").
     static func suggestionCategory(_ suggestion: String) -> TagCategory {
@@ -271,7 +277,7 @@ enum TagFormLogic {
             guard day <= today, day >= earliest else { continue }
             for raw in TagParser.split(event.tags) {
                 let pick = pick(fromRaw: raw)
-                guard !pick.value.isEmpty else { continue }
+                guard !pick.value.isEmpty, !TagLibrary.isRetired(raw: raw) else { continue }
                 if pick.category == .basalTemp, Double(pick.value) != nil { continue }
                 picks[pick.raw] = pick
                 counts[pick.raw, default: 0] += 1
@@ -298,7 +304,7 @@ enum TagFormLogic {
         for block in blocks {
             for archivedPhase in block.groupedEvents where archivedPhase.eventType == phase {
                 for archivedEvent in archivedPhase.events {
-                    for t in TagParser.split(archivedEvent.tags) { frequency[t, default: 0] += 1 }
+                    for t in TagParser.split(archivedEvent.tags) where !TagLibrary.isRetired(raw: t) { frequency[t, default: 0] += 1 }
                 }
             }
         }

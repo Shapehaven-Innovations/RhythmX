@@ -43,7 +43,7 @@ enum ExportCopy {
     static let exportReport = "Export Doctor Report PDF"
     static let previewNote = "Preview is free. Export needs a Day Pass or Plus."
     static let privacyNote = "Name and date of birth are printed on the report only. They are not saved."
-    static let menopauseNote = "Menopause mode: the report shows months since your last period and weekly symptom counts."
+    static let menopauseNote = "Menopause mode: the report shows months since your last period, weekly symptom counts and any bleeding you logged."
 
     /// "Unlocked until 11:59 pm": the last minute of the pass, in the user's time format.
     static func unlockedUntil(_ expiry: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
@@ -116,6 +116,7 @@ struct ExportView: View {
     @State private var lightTints = false
     @State private var name = ""
     @State private var includeBirthDate = false
+    @AppStorage(DoctorReport.includeMedicinesKey) private var includeMedicines = true
     @AppStorage(DoctorReport.includeSkinKey) private var includeSkin = true
     @AppStorage(DoctorReport.includeSexualActivityKey) private var includeSexualActivity = true
     @State private var birthDate = Calendar.current.date(byAdding: .year, value: -30, to: Date()) ?? Date()
@@ -310,6 +311,9 @@ struct ExportView: View {
                     .font(DS.Font.label)
                     .foregroundColor(DS.Color.primaryText)
             }
+            Toggle("Include medicines", isOn: $includeMedicines)
+                .font(DS.Font.label)
+                .foregroundColor(DS.Color.primaryText)
             Toggle("Include skin", isOn: $includeSkin)
                 .font(DS.Font.label)
                 .foregroundColor(DS.Color.primaryText)
@@ -417,6 +421,7 @@ struct ExportView: View {
         let calendarOrientation: PaperSize.Orientation
         let reportOrientation: PaperSize.Orientation
         let lightTints: Bool
+        let includeMedicines: Bool
         let includeSkin: Bool
         let includeSexualActivity: Bool
         let mode: TrackingMode
@@ -436,7 +441,8 @@ struct ExportView: View {
         RenderKey(kind: kind, month: month.monthStart, paper: paper,
                   calendarOrientation: appSettings.pdfOrientation(for: .calendar),
                   reportOrientation: appSettings.pdfOrientation(for: .report),
-                  lightTints: lightTints, includeSkin: includeSkin, includeSexualActivity: includeSexualActivity,
+                  lightTints: lightTints, includeMedicines: includeMedicines, includeSkin: includeSkin,
+                  includeSexualActivity: includeSexualActivity,
                   mode: appSettings.trackingMode, eventCount: eventStore.events.count,
                   blockCount: archivedDataStore.archivedBlocks.count, day: now.startOfDay)
     }
@@ -463,13 +469,12 @@ struct ExportView: View {
 
     /// The Doctor Report with the name and date of birth as they are right now.
     private func makeReportPDF() -> Data {
-        // Cycle and Planning read cycle data only. The Menopause variant needs the menopause entries as well;
-        // the builder keeps them out of every cycle statistic.
+        // The builder keeps menopause entries out of every cycle statistic; it needs their days to skip a stretch
+        // tracked in Menopause mode.
         let mode = appSettings.trackingMode
-        let events = mode == .menopause ? eventStore.events : eventStore.cycleEvents
-        let blocks = mode == .menopause ? archivedDataStore.archivedBlocks : archivedDataStore.cycleBlocks
-        let report = DoctorReportBuilder.make(events: events, archivedBlocks: blocks, mode: mode, today: now,
-                                              includeSkin: includeSkin, includeSexualActivity: includeSexualActivity)
+        let report = DoctorReportBuilder.make(events: eventStore.events, archivedBlocks: archivedDataStore.archivedBlocks, mode: mode, today: now,
+                                              includeSkin: includeSkin, includeSexualActivity: includeSexualActivity,
+                                              includeMedicines: includeMedicines)
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return DoctorReportPDFRenderer(today: now)
             .render(report, paper: paper, orientation: appSettings.pdfOrientation(for: .report),

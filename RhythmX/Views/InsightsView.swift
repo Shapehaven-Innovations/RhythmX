@@ -27,6 +27,7 @@ struct InsightsView: View {
                 } else {
                     VStack(alignment: .leading, spacing: DS.Spacing.md) {
                         InsightsHeroCard(stats: vm.cycleStats())
+                        flowCard
                         tagFrequencyChart(vm).cardStyle()
                         tagsOverMonthChart(vm).cardStyle()
                         tagCategoryDonut(vm).cardStyle()
@@ -38,6 +39,9 @@ struct InsightsView: View {
             case .planning:
                 PlanningInsightsView()
                     .padding(DS.Spacing.md)
+                flowCard
+                    .padding(.horizontal, DS.Spacing.md)
+                    .padding(.bottom, DS.Spacing.md)
             case .menopause:
                 MenopauseInsightsView()
                     .padding(DS.Spacing.md)
@@ -50,6 +54,12 @@ struct InsightsView: View {
         .sheet(isPresented: $showReport) {
             ExportView(kind: .report)
         }
+    }
+
+    // MARK: - Flow
+
+    private var flowCard: some View {
+        FlowInsightCard(insights: FlowInsights.make(events: myEvents.events, archivedBlocks: archivedDataStore.archivedBlocks))
     }
 
     // MARK: - Doctor Report

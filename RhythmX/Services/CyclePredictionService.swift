@@ -23,7 +23,10 @@ struct CyclePredictionService {
         let avgLength = lengths.reduce(0, +) / lengths.count
 
         let sortedByDate = archives.sorted { $0.date < $1.date }
-        guard let lastBlock = sortedByDate.last else { return nil }
+        // A block can hold only tagged days kept from a corrected period start; it opens no cycle.
+        guard let lastBlock = sortedByDate.last(where: { block in
+            block.groupedEvents.contains { $0.eventType == .menstrual && !$0.events.isEmpty }
+        }) else { return nil }
         let lastCycleDates = lastBlock.groupedEvents
             .filter { $0.eventType == .menstrual }
             .flatMap { $0.events }

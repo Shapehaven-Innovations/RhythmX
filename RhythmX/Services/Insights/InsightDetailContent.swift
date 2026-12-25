@@ -16,7 +16,7 @@ struct InsightDetailContent: Equatable {
 
     static let footer = "It can be wrong. Tracking tool, not medical advice."
     static let fertilityFooter = "Predictions are estimates and are not birth control."
-    static let curveCaption = "Typical pattern, estimates only"
+    static let curveCaption = "Estimates only. Not measured from your body."
     static let curveTitle = "Where you are"
     static let trendTitle = "Hot flashes, last 8 weeks"
     static let trendWeeks = 8
@@ -36,10 +36,12 @@ struct InsightDetailContent: Equatable {
     /// - Parameters:
     ///   - choices: suggested tags, best first (`QuickLogCardLogic.choices`).
     ///   - patternPick: the tag of the day's top pattern; it leads on the pattern tile.
+    ///   - leadingPicks: the tags the tile itself is about (the symptoms Possible today names, the energy tags on
+    ///     Your energy); they lead, so the chips and the main button match what is above them.
     ///   - shareKinds: the cards Share offers today (`ShareCardModel.cards`).
     static func make(tile: DailyInsightTile, mode: TrackingMode, phase: Event.EventType?, cycleDay: Int?,
                      cycleLength: Int, hotFlashWeeks: [Int], choices: [TagPick], patternPick: TagPick?,
-                     shareKinds: Set<ShareCard.Kind>) -> InsightDetailContent {
+                     leadingPicks: [TagPick] = [], shareKinds: Set<ShareCard.Kind>) -> InsightDetailContent {
         let chart: Chart
         let eyebrow: String
         if mode == .menopause {
@@ -57,7 +59,13 @@ struct InsightDetailContent: Equatable {
         }
 
         var chips: [TagPick] = []
-        for pick in ([tile.kind == .pattern ? patternPick : nil].compactMap { $0 } + choices)
+        let leading: [TagPick]
+        switch tile.kind {
+        case .pattern:                leading = [patternPick].compactMap { $0 }
+        case .possibleToday, .energy: leading = leadingPicks
+        default:                      leading = []
+        }
+        for pick in (leading + choices)
             where chips.count < maxChips && !chips.contains(pick) {
             chips.append(pick)
         }

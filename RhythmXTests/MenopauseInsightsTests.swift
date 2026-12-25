@@ -32,6 +32,11 @@ final class MenopauseInsightsTests: XCTestCase {
         XCTAssertEqual(march15.monthsSinceLastPeriod, 6, "only whole months count")
     }
 
+    func testMonthsCountFromTheLoggedStartNotAFilledInDay() {
+        let events = (3...7).map { Event(eventType: .menstrual, date: date(2026, 3, $0), note: "") }
+        XCTAssertEqual(MenopauseInsights.make(events: events, today: today).lastPeriod, date(2026, 3, 3))
+    }
+
     func testLastPeriodIsTheLatestCyclePeriodOnOrBeforeToday() {
         let events = [
             Event(eventType: .menstrual, date: date(2026, 1, 3), note: ""),

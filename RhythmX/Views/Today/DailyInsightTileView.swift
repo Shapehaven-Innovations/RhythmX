@@ -144,9 +144,16 @@ struct DailyInsightTileView: View {
             caption("An estimate. Not birth control.")
         case .energy:
             title(tile.title)
-            energyBars.padding(.top, DS.Spacing.sm)
+            if let counts = tile.energy, counts.cyclesNeeded == 0, counts.low + counts.high > 0 {
+                energyCounts(counts).padding(.top, DS.Spacing.sm)
+            } else {
+                Image(systemName: "bolt")
+                    .font(.title2.weight(.semibold))
+                    .foregroundColor(DS.Color.accent)
+                    .padding(.top, DS.Spacing.sm)
+            }
             Spacer(minLength: DS.Spacing.xs)
-            caption(tile.body)
+            caption(tile.energy?.shortLine ?? tile.body)
         case .menopauseSymptoms:
             title(tile.title)
             Sparkline(values: Array(context.hotFlashWeeks.suffix(7)))
@@ -176,24 +183,29 @@ struct DailyInsightTileView: View {
         }
     }
 
-    private var energyBars: some View {
-        let level: Int = {
-            switch context.phase {
-            case .menstrual?: return 1
-            case .follicular?: return 3
-            case .ovulation?: return 5
-            case .luteal?: return 2
-            case nil: return 0
-            }
-        }()
-        return HStack(alignment: .bottom, spacing: 4) {
-            ForEach(0..<5, id: \.self) { i in
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(i < level ? (context.phase ?? .luteal).defaultPhaseColor : Color(UIColor.tertiarySystemFill))
-                    .frame(width: 14, height: CGFloat(14 + i * 8))
+    /// Her own low and high energy days in this phase; nothing is drawn from the phase itself.
+    private func energyCounts(_ counts: EnergyHistory.Counts) -> some View {
+        let peak = max(counts.low, counts.high, 1)
+        return VStack(alignment: .leading, spacing: 8) {
+            ForEach([("Low", counts.low), ("High", counts.high)], id: \.0) { name, days in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(name)
+                        Spacer(minLength: 4)
+                        Text("\(days)").fontWeight(.semibold).monospacedDigit()
+                    }
+                    .font(.caption)
+                    .foregroundColor(DS.Color.primaryText)
+                    GeometryReader { geo in
+                        Capsule().fill(Color(UIColor.tertiarySystemFill))
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(DS.Color.accent).frame(width: geo.size.width * CGFloat(days) / CGFloat(peak))
+                            }
+                    }
+                    .frame(height: 6)
+                }
             }
         }
-        .accessibilityHidden(true)
     }
 
     // MARK: - Text helpers

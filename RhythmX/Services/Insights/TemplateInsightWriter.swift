@@ -28,8 +28,8 @@ struct TemplateInsightWriter: InsightWriting {
         if facts.mode == .menopause { return "One day at a time. Your notes show what is changing." }
         switch facts.phase {
         case .menstrual?:  return "Rest and renew. Your body is working hard. Be kind to it."
-        case .follicular?: return "Rising energy. A good time to start something new."
-        case .ovulation?:  return "Full bloom. Energy and confidence often peak around now."
+        case .follicular?: return "A fresh start. Energy may be higher in these days."
+        case .ovulation?:  return "Full bloom. Notice how you feel today."
         case .luteal?:     return "Turn inward. Energy may soften before your period. Go gently."
         case nil:          return "Log a tag today and your rhythm will start to show."
         }
@@ -89,7 +89,7 @@ struct TemplateInsightWriter: InsightWriting {
 
     static func possibleToday(_ facts: InsightFacts) -> DailyInsightTile? {
         guard let phase = facts.phase else { return nil }
-        let names = Array((TagFormLogic.phaseSymptomSuggestions[phase] ?? []).prefix(3))
+        let names = TagFormLogic.headlineSymptoms(for: phase).map(\.value)
         guard !names.isEmpty else { return nil }
         return DailyInsightTile(kind: .possibleToday, title: "Possible today",
                                 body: "Common in this phase: \(listed(names)).",
@@ -115,15 +115,9 @@ struct TemplateInsightWriter: InsightWriting {
     }
 
     static func energy(_ facts: InsightFacts) -> DailyInsightTile? {
-        guard let phase = facts.phase else { return nil }
-        let body: String
-        switch phase {
-        case .menstrual:  body = "Lower today. Rest is part of the rhythm."
-        case .follicular: body = "Building. A good day for plans and new things."
-        case .ovulation:  body = "Often at its highest around now."
-        case .luteal:     body = "Softer today. Keep plans light where you can."
-        }
-        return DailyInsightTile(kind: .energy, title: "Your energy", body: body, symbols: ["bolt"])
+        guard facts.phase != nil else { return nil }
+        return DailyInsightTile(kind: .energy, title: "Your energy", body: facts.energy?.line ?? "How is your energy today?",
+                                symbols: ["bolt"], energy: facts.energy)
     }
 
     static func menopauseSymptoms(_ facts: InsightFacts) -> DailyInsightTile? {

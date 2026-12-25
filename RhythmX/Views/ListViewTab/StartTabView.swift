@@ -145,6 +145,7 @@ struct StartTabView: View {
         // next Daily insights note (debounced here, then off the main actor). Period reminders are rescheduled
         // by the archive action and Settings, as before.
         .task { rescheduleReminders() }
+        .asksForReview(isBlocked: persistenceErrorMessage != nil)
         .onReceive(myEvents.$events.dropFirst().debounce(for: .seconds(1), scheduler: RunLoop.main)) { _ in
             rescheduleReminders()
             if appSettings.dailyInsightsOn { DailyInsightsCoordinator.shared.update(write: true) }

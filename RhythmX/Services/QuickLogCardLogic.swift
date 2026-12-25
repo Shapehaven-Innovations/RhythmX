@@ -86,7 +86,7 @@ enum QuickLogCardLogic {
         var seen = Set<TagPick>()
         var result: [TagPick] = []
         for pick in candidates where result.count < limit {
-            guard allowed.contains(pick.category), !pick.value.isEmpty, seen.insert(pick).inserted else { continue }
+            guard allowed.contains(pick.category), !pick.value.isEmpty, !TagLibrary.isRetired(raw: pick.raw), seen.insert(pick).inserted else { continue }
             if !pick.isRepeatable && loggedToday.contains(pick.raw) { continue }
             result.append(pick)
         }

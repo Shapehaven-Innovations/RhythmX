@@ -3,7 +3,7 @@
 //  (`LanguageModelSession.streamResponse`). Every partial text is checked as it arrives (no blocked word,
 //  emoji, dash, unknown tag or number, nothing too long) and the finished text passes `InsightTextValidator`;
 //  on unavailability, an error, an empty answer or any failed check, the template text is shown instead,
-//  with the same reveal. Only the tiles the on-device writer words (pattern and energy) ever stream.
+//  with the same reveal. Only the tile the on-device writer words (pattern) ever streams.
 
 import Foundation
 import FoundationModels
@@ -26,7 +26,6 @@ enum InsightTileStreamRunner {
     static func streams(kind: DailyInsightTile.Kind, facts: InsightFacts) -> Bool {
         switch kind {
         case .pattern: return facts.pattern != nil
-        case .energy:  return InsightTextValidator.expectsEnergy(facts)
         default:       return false
         }
     }
@@ -72,16 +71,9 @@ enum InsightTileStreamRunner {
 
 extension FoundationModelsInsightWriter {
     /// The facts lines of `prompt(for:)` and one field to write.
-    static func tilePrompt(for facts: InsightFacts, kind: DailyInsightTile.Kind) -> String {
+    static func tilePrompt(for facts: InsightFacts) -> String {
         let factLines = prompt(for: facts).components(separatedBy: "\nWrite:").first ?? ""
-        let ask: String
-        switch kind {
-        case .energy:
-            ask = "text: one or two sentences about energy in this phase, under \(InsightTextValidator.bodyLimit) characters"
-        default:
-            ask = "text: the pattern in your own words, under \(InsightTextValidator.bodyLimit) characters"
-        }
-        return factLines + "\nWrite:\n- " + ask
+        return factLines + "\nWrite:\n- text: the pattern in your own words, under \(InsightTextValidator.bodyLimit) characters"
     }
 }
 
@@ -110,7 +102,7 @@ struct SystemInsightTileStreamer: InsightTileStreaming {
                     let session = LanguageModelSession(instructions: FoundationModelsInsightWriter.instructions)
                     let options = GenerationOptions(temperature: 0.4,
                                                     maximumResponseTokens: FoundationModelsInsightWriter.maximumResponseTokens)
-                    let stream = session.streamResponse(to: FoundationModelsInsightWriter.tilePrompt(for: facts, kind: kind),
+                    let stream = session.streamResponse(to: FoundationModelsInsightWriter.tilePrompt(for: facts),
                                                         generating: GeneratedTileText.self, options: options)
                     for try await snapshot in stream {
                         if let text = snapshot.content.text { continuation.yield(text) }

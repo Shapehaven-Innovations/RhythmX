@@ -16,6 +16,9 @@ struct DailyInsightDetailModel: Identifiable {
     let phase: Event.EventType?
     let today: Date
     let shareCard: ShareCard?
+    /// Her finished cycles, on the Your energy and Possible today sheets only.
+    var history: CycleHistory?
+    var flow: FlowInsights?
 
     var id: String { tile.id }
 
@@ -84,6 +87,8 @@ struct DailyInsightDetailView: View {
                     if content.chart != .none {
                         chartCard(elapsed: elapsed)
                     }
+                    personalCards
+                        .opacity(reveal.chipsProgress(at: elapsed))
                     chips(progress: reveal.chipsProgress(at: elapsed))
                     actions
                     footers
@@ -197,7 +202,7 @@ struct DailyInsightDetailView: View {
             InsightCurveChart(chart: content.chart, progress: reveal.curveProgress(at: elapsed),
                               glow: reveal.glow(at: elapsed))
             if !isTrend {
-                Text(InsightDetailContent.curveCaption + ". Not measured from your body.")
+                Text(InsightDetailContent.curveCaption)
                     .font(.caption)
                     .foregroundColor(DS.Color.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -205,6 +210,17 @@ struct DailyInsightDetailView: View {
         }
         .padding(14)
         .background(CardSurface(cornerRadius: 22))
+    }
+
+    // MARK: - Her own logs
+
+    @ViewBuilder
+    private var personalCards: some View {
+        if let history = model.history, let phase = model.phase {
+            InYourCyclesCard(content: model.tile.kind == .energy ? .energy : .symptoms(TagFormLogic.headlineSymptoms(for: phase)),
+                             history: history, phase: phase)
+        }
+        if let flow = model.flow { FlowSummaryCard(insights: flow) }
     }
 
     // MARK: - Chips
@@ -306,44 +322,6 @@ struct DailyInsightDetailView: View {
         shareImage = ShareCardView.pngData(for: card, palette: palette, isDark: colorScheme == .dark).map {
             ShareCardImage(id: card.id, fileName: card.fileName, title: card.pickerTitle,
                            accessibilityDescription: card.accessibilityDescription, png: $0)
-        }
-    }
-}
-
-/// "See all": every daily insight for today, one card each.
-struct DailyInsightsListView: View {
-    let insights: DailyInsights
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.md) {
-                    ForEach(insights.tiles) { tile in
-                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                            Text(tile.title).font(DS.Font.sectionHeader).foregroundColor(DS.Color.primaryText)
-                            Text(tile.body).font(DS.Font.body).foregroundColor(DS.Color.primaryText)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if tile.isAI {
-                                Label("Written on this device", systemImage: "sparkles")
-                                    .font(DS.Font.micro).foregroundColor(DS.Color.secondaryText)
-                            }
-                        }
-                        .cardStyle()
-                        .accessibilityElement(children: .combine)
-                    }
-                    Text("Tracking tool, not medical advice.")
-                        .font(DS.Font.caption).foregroundColor(DS.Color.secondaryText)
-                        .frame(maxWidth: .infinity)
-                }
-                .padding(DS.Spacing.md)
-            }
-            .themedPage()
-            .navigationTitle("My daily insights")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
         }
     }
 }

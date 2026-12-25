@@ -46,6 +46,8 @@ struct InsightFacts: Codable, Equatable {
     let hotFlashesLastWeek: Int?
     /// Menopause only. Average hours asleep over the last 7 nights from Apple Health, to one decimal.
     let sleepAverageHours: Double?
+    /// Cycle and Planning. What she logged about energy in this phase; Template text only, never in the prompt.
+    let energy: EnergyHistory.Counts?
 
     static let recentDays = 14
     static let maxRecentTags = 3
@@ -53,7 +55,8 @@ struct InsightFacts: Codable, Equatable {
     init(mode: TrackingMode, phase: Event.EventType? = nil, cycleDay: Int? = nil, daysUntilPeriod: Int? = nil,
          periodLateDays: Int? = nil, fertileLevel: FertileLevel? = nil, recentTags: [TagCount] = [],
          tagsLoggedToday: Int = 0, pattern: PatternFact? = nil, monthsSinceLastPeriod: Int? = nil,
-         hotFlashesThisWeek: Int? = nil, hotFlashesLastWeek: Int? = nil, sleepAverageHours: Double? = nil) {
+         hotFlashesThisWeek: Int? = nil, hotFlashesLastWeek: Int? = nil, sleepAverageHours: Double? = nil,
+         energy: EnergyHistory.Counts? = nil) {
         self.mode = mode
         self.phase = phase
         self.cycleDay = cycleDay
@@ -67,6 +70,7 @@ struct InsightFacts: Codable, Equatable {
         self.hotFlashesThisWeek = hotFlashesThisWeek
         self.hotFlashesLastWeek = hotFlashesLastWeek
         self.sleepAverageHours = sleepAverageHours
+        self.energy = energy
     }
 
     // MARK: - Building
@@ -132,7 +136,10 @@ struct InsightFacts: Codable, Equatable {
             fertileLevel: fertile,
             recentTags: recent,
             tagsLoggedToday: loggedToday,
-            pattern: pattern
+            pattern: pattern,
+            energy: hasDay ? snapshot.phase.flatMap {
+                EnergyHistory.counts(history: CycleHistory.make(events: events, archivedBlocks: archivedBlocks, calendar: calendar), phase: $0)
+            } : nil
         )
     }
 
@@ -141,6 +148,7 @@ struct InsightFacts: Codable, Equatable {
         let pick = TagFormLogic.pick(fromRaw: raw)
         guard pick.category != .medication, pick.category != .intimacy else { return false }
         return (TagLibrary.tags[pick.category] ?? []).contains(pick.value)
+            || (pick.category == .symptom && TagLibrary.retiredSymptoms.contains(pick.value))
     }
 
     private static func recentTags(events: [Event], blocks: [ArchivedDataBlock], today: Date,

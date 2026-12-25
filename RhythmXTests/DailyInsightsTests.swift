@@ -60,6 +60,19 @@ final class DailyInsightsTests: XCTestCase {
         XCTAssertEqual(kinds, [.logPrompt, .cycleDay, .possibleToday, .pattern, .energy])
     }
 
+    func testEnergyTileSaysOnlyWhatSheLogged() {
+        func body(_ counts: EnergyHistory.Counts?) -> String? {
+            TemplateInsightWriter().insights(for: InsightFacts(mode: .cycle, phase: .luteal, energy: counts)).tiles
+                .first { $0.kind == .energy }?.body
+        }
+        XCTAssertEqual(body(.init(low: 2, high: 0, cycles: 4)), "You logged low energy on 2 days in this phase, over your last 4 cycles.")
+        XCTAssertEqual(body(.init(low: 0, high: 0, cycles: 4)), "No energy tags logged in this phase over your last 4 cycles.")
+        XCTAssertEqual(body(.init(low: 1, high: 0, cycles: 2)), "Your energy pattern shows here after 1 more finished cycle.")
+        XCTAssertEqual(body(nil), "How is your energy today?")
+        let prompt = FoundationModelsInsightWriter.prompt(for: InsightFacts(mode: .cycle, phase: .luteal, energy: .init(low: 7, high: 3, cycles: 4)))
+        XCTAssertFalse(prompt.localizedCaseInsensitiveContains("energy"))
+    }
+
     func testFirstTileIsAlwaysTheLogPrompt() {
         for mode in TrackingMode.allCases {
             let facts = InsightFacts(mode: mode)
@@ -141,8 +154,7 @@ final class DailyInsightsTests: XCTestCase {
     // MARK: - Validator
 
     private func validText() -> GeneratedInsightText {
-        GeneratedInsightText(moodLine: "A slower day. Let your energy set the pace.",
-                             energy: "Energy may dip a little. Short walks and early nights can help.",
+        GeneratedInsightText(moodLine: "A slower day. Set your own pace.",
                              pattern: "Sweet Craving tends to show up late in your cycle, in 4 of your last 5 cycles.")
     }
 
@@ -166,6 +178,15 @@ final class DailyInsightsTests: XCTestCase {
         }
     }
 
+    func testValidatorRejectsEnergyClaimsUnlessSheLoggedThem() {
+        var text = validText()
+        text.moodLine = "Your energy is high today."
+        XCTAssertFalse(InsightTextValidator.isValid(text, for: cycleFacts()))
+        let logged = InsightFacts(mode: .cycle, phase: .luteal, cycleDay: 24, recentTags: [.init(label: "Low Energy", count: 2)])
+        let named = GeneratedInsightText(moodLine: "You logged Low Energy lately. Go gently.", pattern: nil)
+        XCTAssertTrue(InsightTextValidator.isValid(named, for: logged))
+    }
+
     func testValidatorRejectsTooLongEmptyOrInventedNumbers() {
         var long = validText()
         long.moodLine = String(repeating: "Rest well. ", count: 20)
@@ -174,7 +195,7 @@ final class DailyInsightsTests: XCTestCase {
         empty.moodLine = "  "
         XCTAssertFalse(InsightTextValidator.isValid(empty, for: cycleFacts()))
         var number = validText()
-        number.energy = "Energy dips on day 9."
+        number.moodLine = "Cramps came on day 9."
         XCTAssertFalse(InsightTextValidator.isValid(number, for: cycleFacts()))
     }
 
@@ -199,7 +220,7 @@ final class DailyInsightsTests: XCTestCase {
 
     func testValidatorAllowsThePhaseNameItWasGiven() {
         let facts = InsightFacts(mode: .cycle, phase: .ovulation, cycleDay: 14)
-        let text = GeneratedInsightText(moodLine: "Full bloom in your ovulation phase.", energy: "Energy is high in this phase.", pattern: nil)
+        let text = GeneratedInsightText(moodLine: "Full bloom in your ovulation phase.", pattern: nil)
         XCTAssertTrue(InsightTextValidator.isValid(text, for: facts))
         var claim = text
         claim.moodLine = "You will ovulate today."
@@ -231,7 +252,7 @@ final class DailyInsightsTests: XCTestCase {
         XCTAssertTrue(insights.moodLineIsAI)
         XCTAssertEqual(insights.tiles.first { $0.kind == .pattern }?.body, validText().pattern)
         XCTAssertEqual(insights.tiles.first { $0.kind == .pattern }?.isAI, true)
-        XCTAssertEqual(insights.tiles.first { $0.kind == .energy }?.isAI, true)
+        XCTAssertEqual(insights.tiles.first { $0.kind == .energy }?.isAI, false, "the model has no energy fact")
         XCTAssertEqual(insights.tiles.first { $0.kind == .cycleDay }?.isAI, false, "numbers stay with the template")
         XCTAssertEqual(insights.tiles.first { $0.kind == .logPrompt }?.isAI, false)
         XCTAssertEqual(insights.notificationBody, validText().moodLine)
@@ -264,7 +285,7 @@ final class DailyInsightsTests: XCTestCase {
     func testPlanningFertileTileStaysTemplateWithItsEstimateLine() async {
         let facts = InsightFacts(mode: .planning, phase: .follicular, cycleDay: 10, daysUntilPeriod: 18, fertileLevel: .high,
                                  recentTags: [.init(label: "Egg White", count: 2)])
-        let text = GeneratedInsightText(moodLine: "Energy is building. A good day to plan.", energy: "Energy is building.", pattern: nil)
+        let text = GeneratedInsightText(moodLine: "A good day to plan.", pattern: nil)
         let insights = await FoundationModelsInsightWriter(generator: FakeGenerator(result: .success(text))).insights(for: facts)
         let fertile = insights.tiles.first { $0.kind == .fertile }
         XCTAssertEqual(fertile?.isAI, false)
@@ -410,7 +431,7 @@ final class DailyInsightsTests: XCTestCase {
     func testCacheKeyHoldsDateModeOSAndAvailability() {
         let service = DailyInsightsService(writer: CountingWriter(available: true), defaults: freshDefaults("DailyInsightsTests.key"),
                                            now: { self.today }, osVersion: "26.5")
-        XCTAssertEqual(service.cacheKey(for: cycleFacts()), "2026-10-20|cycle|26.5|ai")
+        XCTAssertEqual(service.cacheKey(for: cycleFacts()), "2026-10-20|cycle|26.5|ai|2")
     }
 
     func testServiceBuildsFactsFromStoresWithTheInjectedClock() async {

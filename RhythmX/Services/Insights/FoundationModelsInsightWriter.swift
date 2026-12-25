@@ -1,11 +1,12 @@
 //  FoundationModelsInsightWriter.swift
 //  The on-device writer. Where Apple Intelligence is available (`SystemLanguageModel.default.availability`),
-//  Apple's Foundation Models framework rewords the mood line, the energy tile and the pattern tile from
+//  Apple's Foundation Models framework rewords the mood line and the pattern tile from
 //  `InsightFacts` only (counts and labels, never dates, notes or raw tag strings). The output is a
 //  @Generable struct with a tight token budget (the context is 4,096 tokens shared by prompt and answer).
 //  Every text then passes `InsightTextValidator`; on unavailability, an error (rate limit, refusal,
 //  context overflow) or any failed check, the template writer's day is used unchanged.
-//  Numbers and fertility lines (cycle day, fertile window) always stay with the template.
+//  Numbers and fertility lines (cycle day, fertile window) and the energy tile always stay with the template:
+//  the facts say nothing about energy in a phase, so a model would have to make it up.
 
 import Foundation
 import FoundationModels
@@ -44,11 +45,6 @@ struct FoundationModelsInsightWriter: InsightWriting {
         result.notificationBody = mood
         for index in result.tiles.indices {
             switch result.tiles[index].kind {
-            case .energy where InsightTextValidator.expectsEnergy(facts):
-                if let energy = text.energy?.trimmingCharacters(in: .whitespacesAndNewlines) {
-                    result.tiles[index].body = energy
-                    result.tiles[index].isAI = true
-                }
             case .pattern:
                 if let pattern = text.pattern?.trimmingCharacters(in: .whitespacesAndNewlines) {
                     result.tiles[index].body = pattern
@@ -69,6 +65,7 @@ struct FoundationModelsInsightWriter: InsightWriting {
     Name only tags listed in the facts and use only numbers listed in the facts. \
     Do not give medical advice, causes, diagnoses or treatments. \
     Do not mention fertility, pregnancy or birth control. \
+    Do not say how much energy or confidence the person has. \
     No emoji, no dashes, no nicknames. Leave a field empty when it is not asked for.
     """
 
@@ -97,11 +94,6 @@ struct FoundationModelsInsightWriter: InsightWriting {
         if let pattern = facts.pattern { lines.append("Pattern: \(pattern.sentence)") }
 
         var asks = ["moodLine: one sentence for today, under \(InsightTextValidator.moodLineLimit) characters"]
-        if InsightTextValidator.expectsEnergy(facts) {
-            asks.append("energy: one or two sentences about energy in this phase, under \(InsightTextValidator.bodyLimit) characters")
-        } else {
-            asks.append("energy: leave empty")
-        }
         if facts.pattern != nil {
             asks.append("pattern: the pattern in your own words, under \(InsightTextValidator.bodyLimit) characters")
         } else {
@@ -118,8 +110,6 @@ struct FoundationModelsInsightWriter: InsightWriting {
 struct GeneratedDailyTiles {
     @Guide(description: "One warm, plain sentence for today, under 90 characters.")
     var moodLine: String
-    @Guide(description: "One or two short sentences about energy today, under 140 characters, or empty.")
-    var energy: String
     @Guide(description: "The pattern in your own words, under 140 characters, or empty.")
     var pattern: String
 }
@@ -150,7 +140,7 @@ struct SystemInsightTextGenerator: InsightTextGenerating {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? nil : trimmed
         }
-        return GeneratedInsightText(moodLine: tiles.moodLine, energy: optional(tiles.energy), pattern: optional(tiles.pattern))
+        return GeneratedInsightText(moodLine: tiles.moodLine, pattern: optional(tiles.pattern))
     }
 }
 

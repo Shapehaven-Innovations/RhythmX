@@ -42,6 +42,23 @@ final class InsightRevealTests: XCTestCase {
         XCTAssertEqual(peaks, 2)
     }
 
+    /// The marker used to stay invisible on the last day of a cycle and faint on the days before it.
+    func testTheMarkerIsFullyShownOnEveryDayOnceTheCurveIsDrawn() {
+        for length in HormoneCurve.minLength...HormoneCurve.maxLength {
+            for day in 1...length {
+                let x = HormoneCurve.marker(day: day, length: length).xFraction
+                XCTAssertEqual(InsightReveal.markerOpacity(curveProgress: 1, xFraction: x), 1, "day \(day) of \(length)")
+            }
+        }
+    }
+
+    func testTheMarkerWaitsForTheCurveToReachIt() {
+        XCTAssertEqual(InsightReveal.markerOpacity(curveProgress: 0, xFraction: 0), 0)
+        XCTAssertEqual(InsightReveal.markerOpacity(curveProgress: 0.4, xFraction: 0.5), 0)
+        XCTAssertEqual(InsightReveal.markerOpacity(curveProgress: 0.7, xFraction: 0.5), 1)
+        XCTAssertEqual(InsightReveal.markerOpacity(curveProgress: 0.8, xFraction: 1), 0)
+    }
+
     func testChipsArriveWithTheCurve() {
         let reveal = InsightReveal(lineCount: 2)
         XCTAssertEqual(reveal.chipsProgress(at: reveal.textEnd), 0)

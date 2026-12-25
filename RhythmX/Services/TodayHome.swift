@@ -442,7 +442,8 @@ enum PeriodStartPlan {
     /// "Move period start to this day": the current cycle starts again on `start` with the same length. The
     /// days before it were really the end of the cycle before, so when the latest Past cycle ends right before
     /// them they join it as late luteal days (its length becomes right, nothing new appears in Past cycles).
-    /// With no such cycle, untagged days are dropped and tagged ones are kept (`newArchive`) so no tag is lost.
+    /// With no such cycle, untagged days are dropped and tagged ones are kept (`newArchive`) as
+    /// luteal days too, so no tag is lost and the old start is not counted as a period.
     /// Tags from the start on carry over as in `make`. Menopause entries are never touched.
     static func moveStart(events: [Event], blocks: [ArchivedDataBlock], start: Date, cycleLength: Int,
                           calendar: Calendar = .current) -> MoveResult {
@@ -480,6 +481,6 @@ enum PeriodStartPlan {
             newBlocks[index] = ArchivedDataBlock(id: block.id, date: block.date, groupedEvents: grouped, mode: block.mode)
             return MoveResult(events: newEvents, blocks: newBlocks, newArchive: [])
         }
-        return MoveResult(events: newEvents, blocks: nil, newArchive: before.filter { !$0.tags.isEmpty })
+        return MoveResult(events: newEvents, blocks: nil, newArchive: tail.filter { !$0.tags.isEmpty })
     }
 }

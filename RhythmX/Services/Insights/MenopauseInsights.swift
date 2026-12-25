@@ -10,7 +10,8 @@ struct MenopauseInsights: Equatable {
         var id: String { label }
     }
 
-    /// The latest cycle period day on or before today. Logging a period resets the count.
+    /// The latest period start on or before today: the day she logged, not the period days the app fills in after it.
+    /// Logging a period resets the count. The Doctor Report uses the same date.
     let lastPeriod: Date?
     /// Whole months from the last period to today; 0 without a period.
     let monthsSinceLastPeriod: Int
@@ -39,11 +40,8 @@ struct MenopauseInsights: Equatable {
     static func make(events: [Event], today: Date, calendar: Calendar = .current) -> MenopauseInsights {
         let today = calendar.startOfDay(for: today)
 
-        let lastPeriod = events
-            .filter { $0.eventType == .menstrual && $0.effectiveMode == .cycle }
-            .map { calendar.startOfDay(for: $0.date) }
-            .filter { $0 <= today }
-            .max()
+        let lastPeriod = CycleHistory.periodStarts(in: events.filter { $0.effectiveMode != .menopause }, calendar: calendar)
+            .last { $0 <= today }
 
         let months = lastPeriod.flatMap { calendar.dateComponents([.month], from: $0, to: today).month } ?? 0
 

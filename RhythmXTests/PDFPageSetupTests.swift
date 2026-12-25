@@ -201,7 +201,7 @@ final class PDFPageSetupTests: XCTestCase {
                     XCTAssertTrue(text.contains("Jane Example"), "\(name): the name is printed")
                     switch label {
                     case "full":
-                        for part in ["Average cycle", "Most logged symptoms", "Cramps", "Cycle lengths", "Period start dates", "48"] {
+                        for part in ["Average cycle", "Most logged symptoms", "Cramps", "Cycle lengths", "Cycle by cycle", "48"] {
                             XCTAssertTrue(text.contains(part), "\(name): \(part)")
                         }
                     case "sparse":
