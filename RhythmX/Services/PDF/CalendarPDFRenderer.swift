@@ -222,10 +222,13 @@ struct CalendarPDFRenderer {
     let calendar: Calendar
     /// Off in Menopause mode.
     let showsForecast: Bool
+    /// `EventStore.chosenLength`.
+    let chosenLength: Int?
 
     /// The page always uses the fixed phase colors, in their light variant.
     init(events: [Event], archivedBlocks: [ArchivedDataBlock],
-         fertileOverrides: FertileOverrides = FertileOverrides(), showsForecast: Bool = true, calendar: Calendar = .current) {
+         fertileOverrides: FertileOverrides = FertileOverrides(), showsForecast: Bool = true, chosenLength: Int? = nil,
+         calendar: Calendar = .current) {
         self.events = events.filter { $0.effectiveMode != .menopause }
         self.archivedBlocks = archivedBlocks.filter { $0.effectiveMode != .menopause }
         var map: [Event.EventType: UIColor] = [:]
@@ -235,6 +238,7 @@ struct CalendarPDFRenderer {
         self.colors = map
         self.fertileOverrides = fertileOverrides
         self.showsForecast = showsForecast
+        self.chosenLength = chosenLength
         self.calendar = calendar
     }
 
@@ -263,7 +267,7 @@ struct CalendarPDFRenderer {
     /// The forecast marks of `month`, by the Calendar tab's rule: logged days keep their phase.
     func forecastDays(month: Date, today: Date) -> [Date: CycleForecast.Mark] {
         guard showsForecast, let forecast = CycleForecast.make(events: events, archivedBlocks: archivedBlocks, today: today,
-                                                               calendar: calendar) else { return [:] }
+                                                               calendar: calendar, chosenLength: chosenLength) else { return [:] }
         let tinted = tintedDays(month: month, today: today)
         var result: [Date: CycleForecast.Mark] = [:]
         for case let day? in CalendarMonthModel(containing: month, calendar: calendar).cells {

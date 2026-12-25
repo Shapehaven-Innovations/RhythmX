@@ -23,6 +23,11 @@ class EventStore: ObservableObject {
     /// Fires each time a tag is logged in the app (`logTag`), never for a restore or a widget write.
     let tagLogged = PassthroughSubject<Void, Never>()
 
+    /// The running cycle's estimate before any ovulation test; nil when none is stored (`currentEstimate`).
+    private(set) var runningEstimate: RunningCycleEstimate? {
+        didSet { if runningEstimate != oldValue { RunningCycleEstimate.save(runningEstimate) } }
+    }
+
     init(preview: Bool = false) {
         self.preview = preview
         fetchEvents()
@@ -53,7 +58,13 @@ class EventStore: ObservableObject {
 
     func delete(_ event: Event) {
         if let idx = events.firstIndex(where: { $0.id == event.id }) {
+            let before = events
             changedEvent = events.remove(at: idx)
+            if !followTest(since: before), let layout = RunningCycleEstimate.layout(of: events),
+               let old = RunningCycleEstimate.layout(of: before), layout.length != old.length {
+                // She took the last day away: that is the length from now on.
+                runningEstimate?.length = layout.length
+            }
             saveToUserDefaults()
         }
     }
@@ -63,8 +74,10 @@ class EventStore: ObservableObject {
         if let idx = events.firstIndex(where: { $0.id == event.id }) {
             var event = event
             event.pruneIntensities()
+            let before = events
             movedEvent = events[idx]
             events[idx] = event
+            followTest(since: before)
             changedEvent = event
             saveToUserDefaults()
         }
@@ -74,6 +87,7 @@ class EventStore: ObservableObject {
     /// Replaces the cycle events with a freshly generated cycle. Menopause entries are kept: they belong
     /// to no cycle, and the Menopause archive prompt promises that the last week stays.
     func generateCycleEvents(startDate: Date, cycleLength: Int = 28) {
+        runningEstimate = nil
         events = menopauseEvents + CycleGenerator.events(startDate: startDate, cycleLength: cycleLength)
         // Save after generation
         saveToUserDefaults()
@@ -90,24 +104,65 @@ class EventStore: ObservableObject {
     // MARK: - Clear All Events
     /// Public helper that removes all events and immediately saves to UserDefaults.
     func clearAllEvents() {
+        runningEstimate = nil
         events.removeAll()
         saveToUserDefaults()
         // Also do NOT flip `shouldReloadAll` here; wait for "OK" in the alert.
     }
 
     /// Puts a running cycle saved by an earlier version, or read from an older backup, in today's phase layout
-    /// (`CycleGenerator.rephased`). Saves only when a day changed.
+    /// (`CycleGenerator.rephased`), or in the one its ovulation test gives it. Saves only when a day changed.
     func rephaseRunningCycle() {
-        let rephased = CycleGenerator.rephased(events)
-        guard zip(rephased, events).contains(where: { $0.eventType != $1.eventType }) else { return }
+        let rephased: [Event]
+        if storedEstimate != nil || RunningCycleEstimate.testOffset(in: events) != nil, let estimate = currentEstimate {
+            rephased = RunningCycleEstimate.apply(events: events, estimate: estimate)
+        } else {
+            rephased = CycleGenerator.rephased(events)
+        }
+        guard rephased.map(\.id) != events.map(\.id)
+                || zip(rephased, events).contains(where: { $0.eventType != $1.eventType || $0.note != $1.note }) else { return }
         events = rephased
         saveToUserDefaults()
     }
 
+    // MARK: - Estimate of the running cycle
+    /// The stored estimate, when it belongs to the running cycle.
+    private var storedEstimate: RunningCycleEstimate? {
+        guard let runningEstimate, let start = RunningCycleEstimate.layout(of: events)?.start,
+              start == runningEstimate.start.startOfDay else { return nil }
+        return runningEstimate
+    }
+
+    /// The running cycle's estimate, read from its days when none is stored.
+    var currentEstimate: RunningCycleEstimate? { storedEstimate ?? RunningCycleEstimate.derived(from: events) }
+
+    /// The running cycle's length when she set it herself.
+    var chosenLength: Int? { storedEstimate.flatMap { $0.isChosen ? $0.length : nil } }
+
+    /// Lays the running cycle out again when a change since `before` logged, moved or removed the ovulation test that
+    /// places it. The caller saves. Returns whether the test changed.
+    @discardableResult
+    private func followTest(since before: [Event]) -> Bool {
+        guard RunningCycleEstimate.testOffset(in: before) != RunningCycleEstimate.testOffset(in: events) else { return false }
+        guard let estimate = storedEstimate ?? RunningCycleEstimate.derived(from: before) else { return true }
+        runningEstimate = estimate
+        events = RunningCycleEstimate.apply(events: events, estimate: estimate)
+        return true
+    }
+
+    /// After a merge: the file's estimate, when the phone has none for the same running cycle.
+    func adoptEstimate(_ estimate: RunningCycleEstimate?) {
+        guard storedEstimate == nil, let estimate,
+              RunningCycleEstimate.layout(of: events)?.start == estimate.start.startOfDay else { return }
+        runningEstimate = estimate
+    }
+
     // MARK: - Restore
-    /// Replaces every event in one assignment, then saves once.
-    func replaceAll(_ newEvents: [Event]) {
-        events = newEvents
+    /// Replaces every event in one assignment, then saves once. With `estimate`, the new running cycle's, a test kept
+    /// in it counts right away.
+    func replaceAll(_ newEvents: [Event], estimate: RunningCycleEstimate? = nil) {
+        runningEstimate = estimate
+        events = estimate.map { RunningCycleEstimate.apply(events: newEvents, estimate: $0) } ?? newEvents
         saveToUserDefaults()
     }
 
@@ -317,7 +372,9 @@ class EventStore: ObservableObject {
     func clearTag(_ raw: String, on date: Date) -> Bool {
         let day = date.startOfDay
         let holders = events.filter { $0.date.startOfDay == day && TagParser.split($0.tags).contains(raw) }
-        for var event in holders {
+        for holder in holders {
+            // Read again: clearing an ovulation test lays the cycle out again.
+            guard var event = events.first(where: { $0.id == holder.id }) else { continue }
             event.tags = TagParser.removing(raw, from: event.tags)
             event.setIntensity(nil, for: raw)
             update(event)
@@ -330,8 +387,7 @@ class EventStore: ObservableObject {
         for event in events where event.eventType == phase {
             guard TagParser.split(event.tags).contains(raw) else { continue }
             let newTags = TagParser.removing(raw, from: event.tags)
-            if newTags != event.tags {
-                var updated = event
+            if newTags != event.tags, var updated = events.first(where: { $0.id == event.id }) {
                 updated.tags = newTags
                 update(updated)
             }
@@ -419,6 +475,7 @@ class EventStore: ObservableObject {
             let decoded = try JSONDecoder().decode([Event].self, from: data)
             self.events = decoded
             lastSyncedData = data
+            runningEstimate = RunningCycleEstimate.load()
             rephaseRunningCycle()
         } catch {
             persistenceError = "Could not load your events. Your data may be corrupted."
@@ -431,8 +488,11 @@ class EventStore: ObservableObject {
     func reloadFromDiskIfChanged() {
         guard !preview, let data = AppGroup.defaults.data(forKey: eventsKey), data != lastSyncedData,
               let decoded = try? JSONDecoder().decode([Event].self, from: data) else { return }
+        let before = events
         events = decoded
         lastSyncedData = data
+        // The widget can log an ovulation test.
+        if followTest(since: before) { saveToUserDefaults() }
     }
 
     // MARK: - NEW: Force calendar to reload all icons

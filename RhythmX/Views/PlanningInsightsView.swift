@@ -6,6 +6,7 @@ import SwiftUI
 import Charts
 
 struct PlanningInsightsView: View {
+    static let hardToEstimate = "Your cycles vary, so a fertile window is hard to estimate. An ovulation test can help."
     static let disclaimer = "Predictions are estimates and are not birth control."
 
     @EnvironmentObject var myEvents: EventStore
@@ -54,9 +55,16 @@ struct PlanningInsightsView: View {
                         .font(DS.Font.displayTitle.weight(.bold))
                         .minimumScaleFactor(0.7)
                         .foregroundColor(DS.Color.primaryText)
-                    Text(headline(insights).detail)
-                        .font(DS.Font.label.weight(.semibold))
-                        .foregroundColor(levelColor(insights.fertilityLevel))
+                    if insights.isHardToEstimate {
+                        Text(Self.hardToEstimate)
+                            .font(DS.Font.caption)
+                            .foregroundColor(DS.Color.primaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(headline(insights).detail)
+                            .font(DS.Font.label.weight(.semibold))
+                            .foregroundColor(levelColor(insights.fertilityLevel))
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -64,7 +72,7 @@ struct PlanningInsightsView: View {
                 ? AnyLayout(VStackLayout(spacing: DS.Spacing.sm))
                 : AnyLayout(HStackLayout())) {
                 stat(insights.fertileWindow.map(windowText) ?? "-", "fertile window")
-                stat(levelTitle(insights.fertilityLevel), "fertility")
+                stat(insights.isHardToEstimate ? "-" : levelTitle(insights.fertilityLevel), "fertility")
                 stat(stats.averageCycleLength.map { "\($0)d" } ?? "-", "usual cycle")
             }
         }
@@ -73,6 +81,7 @@ struct PlanningInsightsView: View {
     }
 
     private func headline(_ insights: PlanningInsights) -> (caption: String, value: String, detail: String) {
+        if insights.isHardToEstimate { return ("Fertile window", "Unclear", "") }
         let ovulationDate = insights.likelyOvulation.map { $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
         if let wait = insights.twoWeekWaitDay {
             return ("Two-week wait", "Day \(wait) of \(PlanningInsights.twoWeekWaitLength)",

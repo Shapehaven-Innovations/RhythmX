@@ -22,7 +22,11 @@ enum CycleGenerator {
 
     /// Day-offset ranges per phase. The ovulation phase is the estimated day with one day on each side.
     static func phaseRanges(cycleLength: Int) -> [(Event.EventType, Range<Int>)] {
-        let first = ovulationDay(cycleLength: cycleLength) - 2
+        phaseRanges(cycleLength: cycleLength, ovulationDay: ovulationDay(cycleLength: cycleLength))
+    }
+
+    static func phaseRanges(cycleLength: Int, ovulationDay: Int) -> [(Event.EventType, Range<Int>)] {
+        let first = ovulationDay - 2
         return [
             (.menstrual, 0..<menstrualDays),
             (.follicular, menstrualDays..<first),
@@ -31,7 +35,7 @@ enum CycleGenerator {
         ]
     }
 
-    private static func note(_ phase: Event.EventType, offset: Int) -> String {
+    static func note(_ phase: Event.EventType, offset: Int) -> String {
         "\(phase.rawValue.capitalized) day \(offset + 1)"
     }
 

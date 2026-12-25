@@ -37,15 +37,16 @@ struct CycleForecast: Equatable {
     /// How much the days from ovulation to the next period differ.
     private static let lutealSpread = 2
 
-    /// Nil without a running cycle or a finished one. `lengthIsHers`: she set the running cycle's length herself.
+    /// Nil without a running cycle or a finished one. `chosenLength`: the running cycle's length, when she
+    /// set it herself; without a finished cycle it is her usual one.
     static func make(events: [Event], archivedBlocks: [ArchivedDataBlock], today: Date, calendar: Calendar = .current,
-                     lengthIsHers: Bool = false) -> CycleForecast? {
+                     chosenLength: Int? = nil) -> CycleForecast? {
         let events = events.filter { $0.effectiveMode != .menopause }
         let blocks = archivedBlocks.filter(\.isCycle)
         guard let first = CyclePredictionService.nextPeriodStart(events: events, archivedBlocks: blocks, calendar: calendar) else { return nil }
         let today = calendar.startOfDay(for: today)
         let lengths = CycleLength.usable(CycleLength.finished(events: events, blocks: blocks, calendar: calendar))
-        let length = min(max(CycleLength.expected(lengths) ?? 28, lengthRange.lowerBound), lengthRange.upperBound)
+        let length = min(max(CycleLength.expected(lengths) ?? chosenLength ?? 28, lengthRange.lowerBound), lengthRange.upperBound)
         let isTooVariable = tooVariable(lengths)
         let isLate = first < today
         let hasWindow = !isTooVariable && !isLate && fertileLengths.contains(length)
@@ -56,11 +57,20 @@ struct CycleForecast: Equatable {
             let start = date((number - 1) * length, from: first)
             let ovulation = CycleGenerator.ovulationDay(cycleLength: length) - 1
             return Period(start: start, days: days,
-                          spread: isTooVariable ? spreadRange.upperBound : spread(number, lengths: lengths, lengthIsHers: lengthIsHers),
+                          spread: isTooVariable ? spreadRange.upperBound : spread(number, lengths: lengths, isGiven: chosenLength != nil),
                           fertile: hasWindow ? date(ovulation - 6, from: start)...date(ovulation + 1, from: start) : nil,
-                          fertileSpread: spread(number + 1, lengths: lengths, lengthIsHers: lengthIsHers) + lutealSpread)
+                          fertileSpread: spread(number + 1, lengths: lengths, isGiven: chosenLength != nil) + lutealSpread)
         }
         return CycleForecast(periods: periods, isTooVariable: isTooVariable, today: today)
+    }
+
+    /// Whether the running cycle's fertile window is too uncertain to show: cycles that vary too much, or a length
+    /// outside 21 to 40 days. An ovulation test places it whatever the lengths.
+    static func hidesRunningWindow(events: [Event], archivedBlocks: [ArchivedDataBlock], calendar: Calendar = .current) -> Bool {
+        guard let running = RunningCycleEstimate.layout(of: events, calendar: calendar),
+              RunningCycleEstimate.testOffset(in: events, calendar: calendar) == nil else { return false }
+        let lengths = CycleLength.usable(CycleLength.finished(events: events, blocks: archivedBlocks, calendar: calendar))
+        return !fertileLengths.contains(running.length) || tooVariable(lengths)
     }
 
     /// What to draw on `date`: likely period days first, then fertile days, then the days a period could shift to.
@@ -106,8 +116,8 @@ struct CycleForecast: Equatable {
         quantile * deviation(lengths) * (Double(number) + 1 / Double(lengths.count)).squareRoot()
     }
 
-    private static func spread(_ number: Int, lengths: [Int], lengthIsHers: Bool) -> Int {
-        guard !lengths.isEmpty else { return lengthIsHers && number == 1 ? 5 : spreadRange.upperBound }
+    private static func spread(_ number: Int, lengths: [Int], isGiven: Bool) -> Int {
+        guard !lengths.isEmpty else { return isGiven && number == 1 ? 5 : spreadRange.upperBound }
         return min(max(Int(rawSpread(number, lengths: lengths).rounded()), spreadRange.lowerBound), spreadRange.upperBound)
     }
 

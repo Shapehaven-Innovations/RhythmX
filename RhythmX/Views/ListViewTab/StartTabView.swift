@@ -91,9 +91,18 @@ struct StartTabView: View {
         .tint(DS.Color.accent)
         // Every page's living background follows the current phase (none in Menopause).
         .environment(\.auraPhase, auraPhase)
-        .onAppear { refreshAuraPhase() }
-        .onReceive(myEvents.$events.dropFirst()) { refreshAuraPhase(events: $0) }
-        .onReceive(archivedDataStore.$archivedBlocks.dropFirst()) { refreshAuraPhase(archived: $0) }
+        .onAppear {
+            fertileStore.refresh(events: myEvents.events, archivedBlocks: archivedDataStore.archivedBlocks)
+            refreshAuraPhase()
+        }
+        .onReceive(myEvents.$events.dropFirst()) {
+            fertileStore.refresh(events: $0, archivedBlocks: archivedDataStore.archivedBlocks)
+            refreshAuraPhase(events: $0)
+        }
+        .onReceive(archivedDataStore.$archivedBlocks.dropFirst()) {
+            fertileStore.refresh(events: myEvents.events, archivedBlocks: $0)
+            refreshAuraPhase(archived: $0)
+        }
         .onReceive(fertileStore.$overrides.dropFirst()) { refreshAuraPhase(overrides: $0) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             refreshAuraPhase()

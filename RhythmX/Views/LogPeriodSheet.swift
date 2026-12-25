@@ -25,6 +25,7 @@ struct LogPeriodSheet: View {
     @State private var cycleLength = 28
     /// Once she sets the length herself, another first day no longer changes it.
     @State private var lengthEdited = false
+    @State private var usedStepper = false
     @State private var didSetUp = false
     @State private var height: CGFloat = 420
     @State private var confirmsRemoval = false
@@ -67,7 +68,7 @@ struct LogPeriodSheet: View {
                 .padding(.top, DS.Spacing.md)
                 .accessibilityHint("The first day of your period, today unless it started earlier")
 
-            Stepper(value: Binding(get: { cycleLength }, set: { cycleLength = $0; lengthEdited = true }),
+            Stepper(value: Binding(get: { cycleLength }, set: { cycleLength = $0; lengthEdited = true; usedStepper = true }),
                     in: PeriodStartPlan.cycleLengthRange) {
                 Text("Cycle length: \(cycleLength) days")
                     .font(DS.Font.label.weight(.medium))
@@ -180,28 +181,32 @@ struct LogPeriodSheet: View {
             if let released { archivedDataStore.replaceAll(released.blocks) }
             let plan = PeriodStartPlan.make(events: myEvents.events + (released?.events ?? []), start: start, cycleLength: cycleLength)
             archivedDataStore.archiveCurrent(events: plan.archive, mode: archiveMode)
-            myEvents.replaceAll(plan.events)
+            myEvents.replaceAll(plan.events, estimate: .logged(start: start, shownLength: cycleLength, usedStepper: usedStepper, editing: nil))
         case .moveStart:
             // The current start was a mistake: the cycle starts again on the chosen day and nothing new is added
             // to Past cycles (the days before it join the cycle before, or only their tags are kept).
             apply(PeriodStartPlan.moveStart(events: myEvents.events, blocks: archivedDataStore.archivedBlocks,
-                                            start: start, cycleLength: cycleLength))
+                                            start: start, cycleLength: cycleLength),
+                  estimate: .logged(start: start, shownLength: cycleLength, usedStepper: usedStepper,
+                                    editing: isEdit ? myEvents.currentEstimate : nil))
         }
         finish()
     }
 
     private func removePeriod() {
         apply(PeriodStartPlan.removePeriod(events: myEvents.events, blocks: archivedDataStore.archivedBlocks,
-                                           cycleLength: currentLength ?? 28))
+                                           cycleLength: currentLength ?? 28), estimate: nil)
+        // A test in the cycle that runs on places its fertile window again.
+        myEvents.rephaseRunningCycle()
         finish()
     }
 
-    private func apply(_ plan: PeriodStartPlan.MoveResult) {
+    private func apply(_ plan: PeriodStartPlan.MoveResult, estimate: RunningCycleEstimate?) {
         if let blocks = plan.blocks { archivedDataStore.replaceAll(blocks) }
         if !plan.newArchive.isEmpty {
             archivedDataStore.archiveCurrent(events: plan.newArchive, mode: archiveMode)
         }
-        myEvents.replaceAll(plan.events)
+        myEvents.replaceAll(plan.events, estimate: estimate)
     }
 
     private func finish() {

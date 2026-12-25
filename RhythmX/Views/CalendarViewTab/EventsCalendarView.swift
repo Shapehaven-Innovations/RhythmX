@@ -27,7 +27,8 @@ struct EventsCalendarView: View {
     /// Menopause mode has no forecast.
     private var forecast: CycleForecast? {
         guard appSettings.trackingMode != .menopause else { return nil }
-        return CycleForecast.make(events: eventStore.cycleEvents, archivedBlocks: archivedDataStore.cycleBlocks, today: Date())
+        return CycleForecast.make(events: eventStore.cycleEvents, archivedBlocks: archivedDataStore.cycleBlocks, today: Date(),
+                                  chosenLength: eventStore.chosenLength)
     }
 
     private var syncedChip: some View {

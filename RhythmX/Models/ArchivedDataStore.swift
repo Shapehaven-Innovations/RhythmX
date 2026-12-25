@@ -111,7 +111,7 @@ class ArchivedDataStore: ObservableObject {
         let moving = Self.eventsToArchive(from: eventStore.events, mode: mode, today: today)
         guard let block = archiveCurrent(events: moving, mode: mode) else { return nil }
         let movedIds = Set(moving.map(\.id))
-        eventStore.replaceAll(eventStore.events.filter { !movedIds.contains($0.id) })
+        eventStore.replaceAll(eventStore.events.filter { !movedIds.contains($0.id) }, estimate: eventStore.runningEstimate)
         return block
     }
 

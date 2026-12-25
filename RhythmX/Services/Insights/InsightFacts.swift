@@ -119,7 +119,9 @@ struct InsightFacts: Codable, Equatable {
                                                 fertileOverrides: fertileOverrides)
         var fertile: FertileLevel?
         if mode == .planning {
-            switch PlanningInsights.make(events: modeEvents, overrides: fertileOverrides, today: today, calendar: calendar).fertilityLevel {
+            let planning = PlanningInsights.make(events: modeEvents, overrides: fertileOverrides, today: today, calendar: calendar)
+            switch planning.isHardToEstimate ? nil : planning.fertilityLevel {
+            case nil:     fertile = nil
             case .low:    fertile = .low
             case .rising: fertile = .rising
             case .high:   fertile = .high

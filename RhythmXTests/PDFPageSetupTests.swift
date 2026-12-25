@@ -160,7 +160,7 @@ final class PDFPageSetupTests: XCTestCase {
                                                                  lightTints: false, today: today), size: size, name)
                     XCTAssertFalse(text.localizedCaseInsensitiveContains("RhythmX"), "\(name): no app name on the calendar")
                     XCTAssertTrue(text.contains("Predictions are estimates and are not birth control."), "\(name): footer")
-                    XCTAssertTrue(text.contains("Predicted period"), "\(name): legend")
+                    XCTAssertTrue(text.contains("Period likely"), "\(name): legend")
                     XCTAssertTrue(text.contains("31"), "\(name): every day is drawn")
                     try assertFooterIsLastAndNothingClips(renderer.render(month: month, paper: paper, orientation: orientation,
                                                                           lightTints: false, today: today),

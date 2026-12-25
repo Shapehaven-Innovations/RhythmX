@@ -451,7 +451,7 @@ struct ExportView: View {
     private func render() {
         calendarPDF = CalendarPDFRenderer(events: eventStore.cycleEvents, archivedBlocks: archivedDataStore.cycleBlocks,
                                           fertileOverrides: fertileStore.overrides,
-                                          showsForecast: appSettings.trackingMode != .menopause)
+                                          showsForecast: appSettings.trackingMode != .menopause, chosenLength: eventStore.chosenLength)
             .render(month: month.monthStart, paper: paper, orientation: appSettings.pdfOrientation(for: .calendar),
                     lightTints: lightTints, today: now)
 

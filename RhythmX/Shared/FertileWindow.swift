@@ -7,6 +7,8 @@ import Foundation
 struct FertileOverrides: Codable, Equatable {
     var added: Set<String> = []
     var removed: Set<String> = []
+    /// Set by the app when the estimate is too uncertain to show (`CycleForecast.hidesRunningWindow`); her own days stay.
+    var hidesEstimate: Bool?
 }
 
 enum FertileWindow {
@@ -39,7 +41,7 @@ enum FertileWindow {
 
     /// (auto + added) - removed
     static func days(events: [Event], overrides: FertileOverrides, calendar: Calendar = .current) -> Set<String> {
-        autoDays(events: events, calendar: calendar).union(overrides.added).subtracting(overrides.removed)
+        (overrides.hidesEstimate == true ? [] : autoDays(events: events, calendar: calendar)).union(overrides.added).subtracting(overrides.removed)
     }
 
     /// Flips one day, keeping overrides minimal (a day equal to the auto result leaves no override).

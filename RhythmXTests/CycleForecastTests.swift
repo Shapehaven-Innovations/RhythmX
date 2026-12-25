@@ -17,7 +17,7 @@ final class CycleForecastTests: XCTestCase {
     }
 
     /// Finished cycles of `lengths`, oldest first, ending where the running one (`running` days) starts.
-    private func forecast(_ lengths: [Int], running: Int, today: Int = 3, lengthIsHers: Bool = false) -> CycleForecast? {
+    private func forecast(_ lengths: [Int], running: Int, today: Int = 3, chosenLength: Int? = nil) -> CycleForecast? {
         var start = -lengths.reduce(0, +)
         var blocks: [ArchivedDataBlock] = []
         for length in lengths {
@@ -25,7 +25,7 @@ final class CycleForecastTests: XCTestCase {
             start += length
         }
         return CycleForecast.make(events: CycleGenerator.events(startDate: day(0), cycleLength: running), archivedBlocks: blocks,
-                                  today: day(today), lengthIsHers: lengthIsHers)
+                                  today: day(today), chosenLength: chosenLength)
     }
 
     private func starts(_ forecast: CycleForecast) -> [Int] { forecast.periods.map { offset($0.start) } }
@@ -85,7 +85,9 @@ final class CycleForecastTests: XCTestCase {
         XCTAssertEqual(starts(result), [28, 56, 84])
         XCTAssertEqual(spreads(result), [7, 7, 7])
         XCTAssertFalse(windows(result).contains([]))
-        XCTAssertEqual(spreads(try XCTUnwrap(forecast([], running: 28, lengthIsHers: true))), [5, 7, 7])
+        let given = try XCTUnwrap(forecast([], running: 33, chosenLength: 33))
+        XCTAssertEqual(spreads(given), [5, 7, 7])
+        XCTAssertEqual(starts(given), [33, 66, 99], "the length she gave, until a cycle is finished")
     }
 
     /// The length of the running cycle moves the first period only; the later ones keep her usual length.

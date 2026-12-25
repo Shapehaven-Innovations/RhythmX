@@ -49,8 +49,10 @@ struct PlanningInsights: Equatable {
     let temperatures: [TempPoint]
     /// Ovulation test tags on cycle events, oldest first.
     let testResults: [TestPoint]
+    /// There is a cycle, but it is too uncertain for a window, and she marked no fertile days herself.
+    let isHardToEstimate: Bool
 
-    var hasCycle: Bool { likelyOvulation != nil || fertileWindow != nil }
+    var hasCycle: Bool { likelyOvulation != nil || fertileWindow != nil || isHardToEstimate }
     var latestTest: TestPoint? { testResults.last }
 
     /// Days before the window opens during which fertility reads as rising.
@@ -88,7 +90,8 @@ struct PlanningInsights: Equatable {
             return true
         }
         let candidates = Set(inCurrentCycle.isEmpty ? ovulationDays : inCurrentCycle).sorted()
-        let likely = candidates.isEmpty ? nil : candidates[candidates.count / 2]
+        let hidesEstimate = overrides.hidesEstimate == true
+        let likely = candidates.isEmpty || hidesEstimate ? nil : candidates[candidates.count / 2]
 
         // The run of fertile days that holds the likely ovulation: a day she added on its own elsewhere in the
         // cycle does not stretch the window to it, and a day she removed inside does not split it. Without that
@@ -182,7 +185,8 @@ struct PlanningInsights: Equatable {
             fertilityLevel: level,
             twoWeekWaitDay: twoWeekWaitDay,
             temperatures: temperatures,
-            testResults: tests
+            testResults: tests,
+            isHardToEstimate: hidesEstimate && window == nil && !candidates.isEmpty
         )
     }
 
