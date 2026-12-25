@@ -91,17 +91,23 @@ struct PlanningInsights: Equatable {
         let likely = candidates.isEmpty ? nil : candidates[candidates.count / 2]
 
         // The run of fertile days that holds the likely ovulation: a day she added on its own elsewhere in the
-        // cycle does not stretch the window to it. Without that run, first to last.
+        // cycle does not stretch the window to it, and a day she removed inside does not split it. Without that
+        // run, first to last.
         let window: ClosedRange<Date>? = {
             guard let first = windowDays.min(), let last = windowDays.max() else { return nil }
-            let days = Set(windowDays)
+            let estimated = FertileWindow.autoDays(events: cycleEvents, calendar: calendar)
+                .compactMap { date(fromDayKey: $0, calendar: calendar) }
+            let days = Set(windowDays).union(estimated)
             guard let likely, days.contains(likely) else { return first...last }
             func edge(_ step: Int) -> Date {
                 var day = likely
                 while let next = calendar.date(byAdding: .day, value: step, to: day), days.contains(next) { day = next }
                 return day
             }
-            return edge(-1)...edge(1)
+            let run = edge(-1)...edge(1)
+            let kept = windowDays.filter(run.contains)
+            guard let start = kept.min(), let end = kept.max() else { return first...last }
+            return start...end
         }()
 
         let tests = cycleEvents
@@ -161,7 +167,7 @@ struct PlanningInsights: Equatable {
         let level: Level
         if likely == today || testToday == .peak || testToday == .positive {
             level = .peak
-        } else if let window, window.contains(today) {
+        } else if windowDays.contains(today) {
             level = .high
         } else if let window, today < window.lowerBound, days(from: today, to: window.lowerBound) <= risingDays {
             level = .rising

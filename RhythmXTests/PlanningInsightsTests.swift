@@ -153,4 +153,24 @@ final class PlanningInsightsTests: XCTestCase {
         XCTAssertEqual(ovulation, day(15))
         XCTAssertEqual(hero.detail, "Best chances around Jan 15 and 16")
     }
+
+    func testARemovedDayInsideDoesNotSplitTheWindow() {
+        func insights(_ overrides: FertileOverrides, _ today: Int) -> PlanningInsights {
+            PlanningInsights.make(events: cycle, overrides: overrides, today: day(today))
+        }
+        let removed = FertileOverrides(removed: [FertileWindow.dayKey(day(12))])
+        XCTAssertEqual(insights(removed, 10).fertileWindow, day(9)...day(16))
+        XCTAssertEqual(insights(removed, 10).fertilityLevel, .high)
+        XCTAssertNotEqual(insights(removed, 12).fertilityLevel, .high, "she said it is not a fertile day")
+        XCTAssertEqual(insights(FertileOverrides(added: [FertileWindow.dayKey(day(3))]), 3).fertilityLevel, .high)
+    }
+
+    func testAddedDaysAwayFromTheEstimateNameNoBestChances() {
+        let overrides = FertileOverrides(added: [FertileWindow.dayKey(day(5)), FertileWindow.dayKey(day(6))])
+        let snapshot = PhaseWidgetSnapshot.make(events: cycle, archived: [], today: day(2), fertileOverrides: overrides)
+        let hero = TodayHero.make(mode: .planning, snapshot: snapshot, fertileDays: FertileWindow.days(events: cycle, overrides: overrides),
+                                  ovulation: day(15), today: day(2))
+        XCTAssertEqual(hero.headline, "3 days")
+        XCTAssertNil(hero.detail)
+    }
 }

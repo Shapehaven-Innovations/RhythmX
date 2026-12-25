@@ -219,8 +219,9 @@ struct TodayHero: Equatable {
             cursor = next
         }
         var detail: String?
-        if windowDays.count >= 2 {
-            let estimated = fertile.ovulation.flatMap { day in windowDays.firstIndex { calendar.isDate($0, inSameDayAs: day) } }
+        let estimated = fertile.ovulation.flatMap { day in windowDays.firstIndex { calendar.isDate($0, inSameDayAs: day) } }
+        // Fertile days she added away from the estimate say nothing about the best chances.
+        if windowDays.count >= 2, fertile.ovulation == nil || estimated != nil {
             let peakIndex = max(estimated ?? min(FertileWindow.daysBeforeOvulation, windowDays.count - 1), 1)
             let a = windowDays[peakIndex - 1], b = windowDays[peakIndex]
             let sameMonth = calendar.component(.month, from: a) == calendar.component(.month, from: b)
