@@ -155,6 +155,24 @@ final class LogPeriodScreenshotTests: XCTestCase {
         try snap(cyclesTab(events: late, archive: lateArchive), style: .dark, name: "cycles-tab--eclipse-dark", folder: folder)
         settings.themeID = AppTheme.blush.id
 
+        // Last month on the Calendar, with a day of a finished cycle open below it.
+        func pastMonth() -> some View {
+            ScrollView {
+                VStack(spacing: DS.Spacing.md) {
+                    PhaseCalendarView(selectedDate: .constant(day(-52)), predictedStart: nil, month: day(-40))
+                    DayPanelView(date: day(-52))
+                }
+                .padding(DS.Spacing.md)
+            }
+            .themedPage()
+            .environmentObject(late)
+            .environmentObject(lateArchive)
+            .environmentObject(settings)
+            .environmentObject(FertileStore())
+        }
+        try snap(pastMonth(), style: .light, name: "calendar-past-month--blush-light", folder: folder)
+        try snap(pastMonth(), style: .dark, name: "calendar-past-month--blush-dark", folder: folder)
+
         // A fresh install: no cycle yet, nothing to archive.
         let empty = EventStore(preview: true)
         empty.events = []

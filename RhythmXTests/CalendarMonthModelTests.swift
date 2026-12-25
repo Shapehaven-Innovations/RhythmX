@@ -102,4 +102,51 @@ final class CalendarMonthModelTests: XCTestCase {
         XCTAssertTrue(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 28, c), start: start, length: 5,
                                                             today: today, calendar: c))
     }
+
+    // MARK: - Finished cycles
+
+    private let local = Calendar.current
+
+    private func october(_ day: Int) -> Date { local.date(from: DateComponents(year: 2026, month: 10, day: day))! }
+
+    private func block(_ events: [Event]) -> ArchivedDataBlock {
+        ArchivedDataBlock(date: october(1), groupedEvents: Dictionary(grouping: events, by: \.eventType)
+            .map { .init(eventType: $0.key, events: $0.value) })
+    }
+
+    func testPastMonthShowsTheFinishedCycle() {
+        let past = block(CycleGenerator.events(startDate: october(3), cycleLength: 28))
+        let running = CycleGenerator.events(startDate: october(31), cycleLength: 28)
+        let phases = CalendarPhaseLookup.calendarPhases(events: running, archivedBlocks: [past], today: october(33))
+        XCTAssertNil(phases[october(2)])
+        XCTAssertEqual(phases[october(3)], .menstrual)
+        XCTAssertEqual(phases[october(30)], .luteal)
+        XCTAssertEqual(phases[october(31)], .menstrual, "the running cycle")
+    }
+
+    func testTagOnlyDaysHaveNoPhase() {
+        let kept = block([Event(eventType: .luteal, date: october(5), note: "", tags: "Mood:Calm")])
+        XCTAssertTrue(CalendarPhaseLookup.calendarPhases(events: [], archivedBlocks: [kept], today: october(20)).isEmpty)
+    }
+
+    func testLateDaysReadLutealThroughToday() {
+        let running = CycleGenerator.events(startDate: october(1), cycleLength: 28)
+        let phases = CalendarPhaseLookup.calendarPhases(events: running, archivedBlocks: [], today: october(31))
+        XCTAssertEqual(phases[october(31)], .luteal)
+        XCTAssertNil(phases[october(32)])
+    }
+
+    func testUntaggedLateDaysOfAFinishedCycleReadLuteal() {
+        let past = block(CycleGenerator.events(startDate: october(1), cycleLength: 28))
+        let running = CycleGenerator.events(startDate: october(34), cycleLength: 28)
+        let phases = CalendarPhaseLookup.calendarPhases(events: running, archivedBlocks: [past], today: october(40))
+        XCTAssertEqual(phases[october(30)], .luteal)
+        XCTAssertEqual(phases[october(33)], .luteal)
+        XCTAssertEqual(phases[october(34)], .menstrual)
+    }
+
+    func testTheNewestFinishedCycleHasNoLateDaysWithoutARunningOne() {
+        let past = block(CycleGenerator.events(startDate: october(1), cycleLength: 28))
+        XCTAssertNil(CalendarPhaseLookup.calendarPhases(events: [], archivedBlocks: [past], today: october(40))[october(30)])
+    }
 }

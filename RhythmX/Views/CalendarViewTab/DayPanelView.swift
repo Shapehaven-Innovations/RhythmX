@@ -5,11 +5,24 @@ import SwiftUI
 struct DayPanelView: View {
     let date: Date
     @EnvironmentObject var eventStore: EventStore
+    @EnvironmentObject var archivedDataStore: ArchivedDataStore
     @EnvironmentObject var fertileStore: FertileStore
     @State private var showTagForm = false
 
     private var dayEvents: [Event] {
         eventStore.events.filter { Calendar.current.isDate($0.date, inSameDayAs: date) }
+    }
+
+    /// The day in a finished cycle: shown, never changed here.
+    private var pastEvents: [Event] {
+        archivedDataStore.cycleBlocks.flatMap { $0.groupedEvents.flatMap(\.events) }
+            .filter { Calendar.current.isDate($0.date, inSameDayAs: date) }
+    }
+
+    /// The phase the calendar paints on a day that has no event of its own (an untagged late day).
+    private var paintedPhase: Event.EventType? {
+        CalendarPhaseLookup.calendarPhases(events: eventStore.cycleEvents, archivedBlocks: archivedDataStore.cycleBlocks,
+                                           today: Date())[Calendar.current.startOfDay(for: date)]
     }
 
     var body: some View {
@@ -18,8 +31,11 @@ struct DayPanelView: View {
                 .font(DS.Font.sectionHeader)
                 .foregroundColor(DS.Color.primaryText)
 
-            if dayEvents.isEmpty {
-                Text("No cycle event on this day.")
+            if dayEvents.isEmpty, !pastEvents.isEmpty {
+                ForEach(pastEvents) { ListViewRow(event: $0) }
+            } else if dayEvents.isEmpty {
+                Text(paintedPhase.map { "\($0.displayName), later than expected. Nothing logged on this day." }
+                     ?? "No cycle event on this day.")
                     .font(DS.Font.caption)
                     .foregroundColor(DS.Color.secondaryText)
             } else {

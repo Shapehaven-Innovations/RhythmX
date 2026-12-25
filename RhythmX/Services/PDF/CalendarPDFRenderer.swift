@@ -241,10 +241,13 @@ struct CalendarPDFRenderer {
     /// the Calendar tab.
     func tintedDays(month: Date, today: Date? = nil) -> [Date: Event.EventType] {
         var result: [Date: Event.EventType] = [:]
+        let phases = today.map {
+            CalendarPhaseLookup.calendarPhases(events: events, archivedBlocks: archivedBlocks, today: $0, calendar: calendar)
+        } ?? CalendarPhaseLookup.phaseByDay(events: events, archivedBlocks: archivedBlocks.filter(\.isCycle), calendar: calendar)
         for cell in CalendarMonthModel(containing: month, calendar: calendar).cells {
-            guard let day = cell, let phase = CalendarPhaseLookup.phase(on: day.date, events: events, today: today,
-                                                                             calendar: calendar) else { continue }
-            result[calendar.startOfDay(for: day.date)] = phase
+            guard let day = cell else { continue }
+            let date = calendar.startOfDay(for: day.date)
+            if let phase = phases[date] { result[date] = phase }
         }
         return result
     }

@@ -4,16 +4,27 @@ import SwiftUI
 
 struct PhaseCalendarView: View {
     @EnvironmentObject var eventStore: EventStore
+    @EnvironmentObject var archivedDataStore: ArchivedDataStore
     @EnvironmentObject var appSettings: AppSettings
     @EnvironmentObject var fertileStore: FertileStore
     @Binding var selectedDate: Date?
     let predictedStart: Date?
-    @State private var month = CalendarMonthModel(containing: Date())
+    @State private var month: CalendarMonthModel
+
+    init(selectedDate: Binding<Date?>, predictedStart: Date?, month: Date = Date()) {
+        _selectedDate = selectedDate
+        self.predictedStart = predictedStart
+        _month = State(initialValue: CalendarMonthModel(containing: month))
+    }
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
 
     var body: some View {
-        VStack(spacing: DS.Spacing.sm) {
+        let now = Date()
+        // Worked out once per draw, not for each of the 42 cells.
+        let phases = CalendarPhaseLookup.calendarPhases(events: eventStore.cycleEvents,
+                                                        archivedBlocks: archivedDataStore.cycleBlocks, today: now)
+        return VStack(spacing: DS.Spacing.sm) {
             HStack {
                 Text(month.title)
                     .font(DS.Font.sectionHeader)
@@ -33,7 +44,7 @@ struct PhaseCalendarView: View {
             LazyVGrid(columns: columns, spacing: 4) {
                 ForEach(Array(month.cells.enumerated()), id: \.offset) { _, cell in
                     if let day = cell {
-                        dayCell(day)
+                        dayCell(day, phase: phases[Calendar.current.startOfDay(for: day.date)], now: now)
                     } else {
                         Color.clear.frame(height: 40)
                     }
@@ -44,9 +55,7 @@ struct PhaseCalendarView: View {
         .cardStyle()
     }
 
-    private func dayCell(_ day: CalendarDay) -> some View {
-        let now = Date()
-        let phase = CalendarPhaseLookup.phase(on: day.date, events: eventStore.cycleEvents, today: now)
+    private func dayCell(_ day: CalendarDay, phase: Event.EventType?, now: Date) -> some View {
         let color = phase.map { appSettings.phaseColor(for: $0) }
         let isToday = Calendar.current.isDateInToday(day.date)
         let isSelected = selectedDate.map { Calendar.current.isDate($0, inSameDayAs: day.date) } ?? false
