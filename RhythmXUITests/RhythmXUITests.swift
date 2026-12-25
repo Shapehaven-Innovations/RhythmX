@@ -19,6 +19,16 @@ final class RhythmXUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
     }
 
+    /// The splash covers the first screen for a few seconds but is hidden from accessibility, so a button under
+    /// it is found while the splash still takes the tap. Taps again until `target` is there.
+    private func tap(_ button: XCUIElement, until target: XCUIElement) -> Bool {
+        for _ in 0..<5 {
+            if button.exists { button.tap() }
+            if target.waitForExistence(timeout: 4) { return true }
+        }
+        return false
+    }
+
     func testTodayLaunches() {
         let today = app.tabBars.buttons["Today"]
         XCTAssertTrue(today.waitForExistence(timeout: 90), "app did not load")
@@ -58,8 +68,7 @@ final class RhythmXUITests: XCTestCase {
         XCTAssertTrue(logPeriod.waitForExistence(timeout: 90), "Log Period button missing")
         XCTAssertTrue(element(labelContains: "No active cycle").exists, "expected a fresh install with no cycle")
 
-        logPeriod.tap()
-        XCTAssertTrue(app.staticTexts["When did it start?"].waitForExistence(timeout: 10), "Log Period sheet did not open")
+        XCTAssertTrue(tap(logPeriod, until: app.staticTexts["When did it start?"]), "Log Period sheet did not open")
         let start = app.buttons["Start a new cycle"]
         XCTAssertTrue(start.exists)
         start.tap()
@@ -83,10 +92,8 @@ final class RhythmXUITests: XCTestCase {
         app.launch()
         let skip = app.buttons["Skip"]
         XCTAssertTrue(skip.waitForExistence(timeout: 90))
-        skip.tap()
-
         let question = app.staticTexts["What brings you here?"]
-        XCTAssertTrue(question.waitForExistence(timeout: 10), "Skip leads to the question")
+        XCTAssertTrue(tap(skip, until: question), "Skip leads to the question")
         XCTAssertFalse(app.buttons["Skip"].exists)
         XCTAssertFalse(app.buttons["Continue"].isEnabled)
         question.swipeLeft()
