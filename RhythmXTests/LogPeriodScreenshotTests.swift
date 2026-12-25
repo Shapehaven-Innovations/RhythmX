@@ -87,7 +87,8 @@ final class LogPeriodScreenshotTests: XCTestCase {
             return (events, archive)
         }
 
-        func sheetOverToday(events: EventStore, archive: ArchivedDataStore, start: Date?) -> some View {
+        func sheetOverToday(events: EventStore, archive: ArchivedDataStore, start: Date?, isEdit: Bool = false,
+                            showsSheet: Bool = true) -> some View {
             let insights = TemplateInsightWriter().insights(for: InsightFacts.make(events: events.events, archivedBlocks: archive.archivedBlocks,
                                                                                      mode: .cycle, today: now))
             return TabView {
@@ -99,7 +100,7 @@ final class LogPeriodScreenshotTests: XCTestCase {
                 Color.clear.tabItem { Label("Settings", systemImage: "gearshape") }
             }
             .tint(DS.Color.accent)
-            .sheet(isPresented: .constant(true)) { LogPeriodSheet(now: now, initialStart: start) }
+            .sheet(isPresented: .constant(showsSheet)) { LogPeriodSheet(isEdit: isEdit, now: now, initialStart: start) }
             .environment(\.auraPhase, PhaseWidgetSnapshot.make(events: events.events, archived: archive.archivedBlocks, today: now).phase)
             .environmentObject(events)
             .environmentObject(archive)
@@ -120,7 +121,17 @@ final class LogPeriodScreenshotTests: XCTestCase {
         try snap(sheetOverToday(events: early, archive: earlyArchive, start: day(-2)), style: .light,
                  name: "log-period-sheet--past-move--blush-light", folder: folder)
 
-        // The Cycles tab: current cycle, Log period, the Past cycles inline and the phases guide.
+        // Edit period start from Cycles, moved two days back into the cycle before; Planning with the period logged.
+        try snap(sheetOverToday(events: early, archive: earlyArchive, start: day(-5), isEdit: true), style: .light,
+                 name: "edit-period-sheet--blush-light", folder: folder)
+        settings.trackingMode = .planning
+        try snap(sheetOverToday(events: early, archive: earlyArchive, start: nil, showsSheet: false), style: .light,
+                 name: "today-planning-period-logged--blush-light", folder: folder)
+        settings.trackingMode = .cycle
+        try snap(sheetOverToday(events: early, archive: earlyArchive, start: nil, showsSheet: false), style: .light,
+                 name: "today-period-logged--blush-light", folder: folder)
+
+        // The Cycles tab: current cycle, Edit period start, the Past cycles inline and the phases guide.
         func cyclesTab(events: EventStore, archive: ArchivedDataStore) -> some View {
             TabView(selection: .constant(3)) {
                 Color.clear.tabItem { Label("Today", systemImage: "moonphase.first.quarter") }.tag(0)
@@ -142,6 +153,51 @@ final class LogPeriodScreenshotTests: XCTestCase {
         try snap(cyclesTab(events: late, archive: lateArchive), style: .light, name: "cycles-tab--blush-light", folder: folder)
         settings.themeID = AppTheme.eclipse.id
         try snap(cyclesTab(events: late, archive: lateArchive), style: .dark, name: "cycles-tab--eclipse-dark", folder: folder)
+        settings.themeID = AppTheme.blush.id
+
+        // Last month on the Calendar, with a day of a finished cycle open below it.
+        func pastMonth() -> some View {
+            ScrollView {
+                VStack(spacing: DS.Spacing.md) {
+                    PhaseCalendarView(selectedDate: .constant(day(-52)), forecast: nil, month: day(-40))
+                    DayPanelView(date: day(-52), forecast: nil)
+                }
+                .padding(DS.Spacing.md)
+            }
+            .themedPage()
+            .environmentObject(late)
+            .environmentObject(lateArchive)
+            .environmentObject(settings)
+            .environmentObject(FertileStore())
+        }
+        try snap(pastMonth(), style: .light, name: "calendar-past-month--blush-light", folder: folder)
+        try snap(pastMonth(), style: .dark, name: "calendar-past-month--blush-dark", folder: folder)
+
+        // Next month, with the forecast: a fertile day open below it.
+        let forecast = CycleForecast.make(events: late.cycleEvents, archivedBlocks: lateArchive.cycleBlocks, today: now)
+        func nextMonth(_ selected: Date) -> some View {
+            ScrollView {
+                VStack(spacing: DS.Spacing.md) {
+                    PhaseCalendarView(selectedDate: .constant(selected), forecast: forecast, month: day(30))
+                    CalendarLegend(showsForecast: true)
+                    DayPanelView(date: selected, forecast: forecast)
+                }
+                .padding(DS.Spacing.md)
+            }
+            .themedPage()
+            .environmentObject(late)
+            .environmentObject(lateArchive)
+            .environmentObject(settings)
+            .environmentObject(FertileStore())
+        }
+        let fertileDay = try XCTUnwrap(forecast?.periods.first?.fertile?.lowerBound)
+        let shiftDay = calendar.date(byAdding: .day, value: 5, to: try XCTUnwrap(forecast?.periods.first?.start))!
+        try snap(nextMonth(fertileDay), style: .light, name: "calendar-forecast--blush-light", folder: folder)
+        try snap(nextMonth(shiftDay), style: .dark, name: "calendar-forecast--blush-dark", folder: folder)
+        try snap(nextMonth(fertileDay).environment(\.dynamicTypeSize, .accessibility5), style: .light,
+                 name: "calendar-forecast--largest-text--blush-light", folder: folder)
+        settings.themeID = AppTheme.eclipse.id
+        try snap(nextMonth(fertileDay), style: .dark, name: "calendar-forecast--eclipse-dark", folder: folder)
         settings.themeID = AppTheme.blush.id
 
         // A fresh install: no cycle yet, nothing to archive.

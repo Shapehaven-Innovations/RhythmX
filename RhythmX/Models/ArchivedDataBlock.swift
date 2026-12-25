@@ -34,6 +34,12 @@ struct ArchivedDataBlock: Codable, Identifiable {
         mode = (try? container.decodeIfPresent(TrackingMode.self, forKey: .mode)) ?? nil
     }
 
+    /// True for a finished cycle: it has period days. A block without them only keeps tagged days left over from a
+    /// corrected or removed period, so it is never a cycle length, nor a limit for the next period's first day.
+    var isCycle: Bool {
+        effectiveMode != .menopause && groupedEvents.contains { $0.eventType == .menstrual && !$0.events.isEmpty }
+    }
+
     struct PhaseEvents: Codable {
         let eventType: Event.EventType
         let events: [Event]

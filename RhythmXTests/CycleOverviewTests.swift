@@ -138,9 +138,9 @@ final class CycleOverviewTests: XCTestCase {
     func testTheWheelHasOneDayPerCycleDayWithAMoonForEachPhase() throws {
         let wheel = try overview([27, 29, 28, 28], day: 22).wheel
         XCTAssertEqual(wheel.count, 28)
-        XCTAssertEqual(wheel.filter { $0.mark == .moon }.map(\.day), [3, 10, 15], "the drawing")
+        XCTAssertEqual(wheel.filter { $0.mark == .moon }.map(\.day), [3, 10, 16], "the drawing")
         XCTAssertEqual(wheel.filter { $0.mark == .today }.map(\.day), [22])
-        XCTAssertEqual(wheel.filter { $0.mark == .hidden }.map(\.day), [2, 4, 9, 11, 14, 16, 21, 23])
+        XCTAssertEqual(wheel.filter { $0.mark == .hidden }.map(\.day), [2, 4, 9, 11, 15, 17, 21, 23])
         XCTAssertEqual(wheel.filter(\.isAhead).map(\.day), Array(23...28))
     }
 
@@ -176,12 +176,30 @@ final class CycleOverviewTests: XCTestCase {
 
     // MARK: Coming up
 
+    /// A chosen 28 days and a positive test on day 22: ovulation on day 23, not on day 16.
+    func testOvulationFollowsATestAndIsLeftOutWhenHidden() throws {
+        let made = CycleFixture.make([28, 28, 28], runningStart: day(-21))
+        var events = made.events
+        let index = try XCTUnwrap(events.firstIndex { calendar.isDate($0.date, inSameDayAs: day(0)) })
+        events[index].tags = "Planning:Ovulation Test Positive"
+        events = RunningCycleEstimate.apply(events: events, estimate: RunningCycleEstimate(start: day(-21), length: 28, isChosen: true))
+        let history = CycleHistory.make(events: events, archivedBlocks: made.blocks)
+        let snapshot = PhaseWidgetSnapshot.make(events: events, archived: made.blocks, today: today)
+        func make(hides: Bool) throws -> CycleOverview {
+            try XCTUnwrap(CycleOverview.make(history: history, events: events, snapshot: snapshot, mode: .cycle, today: today, hidesOvulation: hides))
+        }
+        let overview = try make(hides: false)
+        XCTAssertEqual(overview.upcoming.first { $0.kind == .ovulation }?.date, day(1))
+        XCTAssertEqual(overview.wheel.filter { $0.phase == .ovulation }.map(\.day), [22, 23, 24])
+        XCTAssertNil(try make(hides: true).upcoming.first { $0.kind == .ovulation })
+    }
+
     private func moods(_ cycles: Range<Int>) -> [CycleFixture.Tag] { cycles.map { .init(cycle: $0, day: 23, raw: "Mood:Mood Swings") } }
 
     func testComingUpIsSortedByDateWithHerUsualDaysThePeriodAndOvulation() throws {
         let rows = try overview([28, 28, 28, 28], day: 22, tags: moods(0..<4)).upcoming
         XCTAssertEqual(rows.map(\.title), ["Your usual Mood Swings days", "Period may start", "Ovulation may be near"])
-        XCTAssertEqual(rows.map(\.date), [day(1), day(7), day(20)])
+        XCTAssertEqual(rows.map(\.date), [day(1), day(7), day(22)])
         XCTAssertEqual(rows[0].detail, "4 of your last 4 cycles")
         XCTAssertEqual(rows[1].detail, "Like your last 4 cycles")
         XCTAssertEqual(rows[2].detail, "Estimate only")
@@ -214,7 +232,7 @@ final class CycleOverviewTests: XCTestCase {
     func testOvulationComesFromThisCycleWhileItIsAhead() throws {
         let rows = try overview([28, 28, 28], day: 6).upcoming
         XCTAssertEqual(rows.map(\.kind), [.ovulation, .period])
-        XCTAssertEqual(rows[0].date, day(8))
+        XCTAssertEqual(rows[0].date, day(10), "day 16 of 28")
     }
 
     func testALatePeriodIsSaidPlainlyWithNothingEstimatedAfterIt() throws {
@@ -255,6 +273,21 @@ final class CycleOverviewTests: XCTestCase {
     }
 
     /// Your cycle writes light and heavy days under its bars, so each finished cycle must match one.
+    @MainActor
+    func testAFertileDayFromAnEarlierCycleShadesNothing() throws {
+        let made = CycleFixture.make([28, 28], runningStart: day(-9))
+        let facts = InsightFacts.make(events: made.events, archivedBlocks: made.blocks, mode: .planning, today: today)
+        func chart(marked: Int) throws -> InsightDetailContent.Chart {
+            let overrides = FertileOverrides(added: [FertileWindow.dayKey(day(marked))], hidesEstimate: true)
+            return TodayView.detailModel(
+                tile: try XCTUnwrap(TemplateInsightWriter.cycleDay(facts)), mode: .planning, events: made.events, archivedBlocks: made.blocks,
+                insights: nil, facts: facts, snapshot: PhaseWidgetSnapshot.make(events: made.events, archived: made.blocks, today: today),
+                hotFlashWeeks: [], sharerName: "", today: today, overrides: overrides).content.chart
+        }
+        XCTAssertEqual(try chart(marked: -50), .hormones(day: 10, length: 28, fertileBand: nil))
+        XCTAssertEqual(try chart(marked: 2), .hormones(day: 10, length: 28, fertileBand: 12...12))
+    }
+
     @MainActor
     func testYourCycleSheetCarriesHerFlow() throws {
         let now = Date()

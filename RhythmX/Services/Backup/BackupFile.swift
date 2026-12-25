@@ -13,6 +13,8 @@ struct BackupPayload: Codable {
     var events: [Event]
     var archivedBlocks: [ArchivedDataBlock]
     var settings: BackupSettings
+    /// The running cycle's estimate before an ovulation test. Nil in older files.
+    var runningCycleEstimate: RunningCycleEstimate?
 }
 
 struct BackupSettings: Codable, Equatable {

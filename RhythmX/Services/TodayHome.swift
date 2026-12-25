@@ -147,8 +147,9 @@ struct TodayHero: Equatable {
 
     /// - Parameters:
     ///   - fertileDays: `FertileWindow.days` day keys (Planning).
+    ///   - ovulation: the estimated day (`PlanningInsights.likelyOvulation`, Planning).
     ///   - hotFlashes: this week and last week (Menopause).
-    static func make(mode: TrackingMode, snapshot: PhaseWidgetSnapshot, fertileDays: Set<String> = [],
+    static func make(mode: TrackingMode, snapshot: PhaseWidgetSnapshot, fertileDays: Set<String> = [], ovulation: Date? = nil,
                      hotFlashes: (thisWeek: Int, lastWeek: Int) = (0, 0), today: Date,
                      calendar: Calendar = .current) -> TodayHero {
         if mode == .menopause {
@@ -170,13 +171,20 @@ struct TodayHero: Equatable {
         let eyebrow = snapshot.phase.map { "\($0.rawValue.capitalized) · Day \(day)" } ?? "Day \(day)"
 
         if mode == .planning, let fertile = planningHero(eyebrow: eyebrow, snapshot: snapshot,
-                                                         fertileDays: fertileDays, today: today, calendar: calendar) {
+                                                         fertile: (fertileDays, ovulation),
+                                                         today: today, calendar: calendar) {
             return fertile
         }
 
         if let late = snapshot.overdueDays {
             return TodayHero(eyebrow: eyebrow, lead: "Period is", headline: "\(days(late)) late",
                              detail: "An estimate from your cycle", action: action, isFertilityEstimate: false)
+        }
+        // During the period the day she is on matters; the next one is weeks away, so it moves to the detail.
+        if snapshot.phase == .menstrual {
+            return TodayHero(eyebrow: "Menstrual", lead: "Period", headline: "Day \(day)",
+                             detail: snapshot.nextPeriodDate.map { "Next expected \(shortDate($0, calendar: calendar))" },
+                             action: action, isFertilityEstimate: false)
         }
         if let until = snapshot.daysUntilNext {
             let expected = snapshot.nextPeriodDate.map { "Expected \(shortDate($0, calendar: calendar))" }
@@ -191,7 +199,7 @@ struct TodayHero: Equatable {
                          detail: snapshot.phase?.displayName, action: action, isFertilityEstimate: false)
     }
 
-    private static func planningHero(eyebrow: String, snapshot: PhaseWidgetSnapshot, fertileDays: Set<String>,
+    private static func planningHero(eyebrow: String, snapshot: PhaseWidgetSnapshot, fertile: (days: Set<String>, ovulation: Date?),
                                      today: Date, calendar: Calendar) -> TodayHero? {
         let todayStart = calendar.startOfDay(for: today)
         if snapshot.isFertileToday {
@@ -202,18 +210,19 @@ struct TodayHero: Equatable {
         }
         guard let startsIn = snapshot.fertileStartsIn,
               let start = calendar.date(byAdding: .day, value: startsIn, to: todayStart) else { return nil }
-        // The window runs from five days before ovulation to the ovulation day: best chances are the
-        // ovulation day and the day before it, where both are in the window.
+        // Best chances are the estimated ovulation day and the day before it, where both are in the window.
         var windowDays: [Date] = []
         var cursor = start
-        while fertileDays.contains(FertileWindow.dayKey(cursor, calendar: calendar)) {
+        while fertile.days.contains(FertileWindow.dayKey(cursor, calendar: calendar)) {
             windowDays.append(cursor)
             guard let next = calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
             cursor = next
         }
         var detail: String?
-        if windowDays.count >= 2 {
-            let peakIndex = min(FertileWindow.daysBeforeOvulation, windowDays.count - 1)
+        let estimated = fertile.ovulation.flatMap { day in windowDays.firstIndex { calendar.isDate($0, inSameDayAs: day) } }
+        // Fertile days she added away from the estimate say nothing about the best chances.
+        if windowDays.count >= 2, fertile.ovulation == nil || estimated != nil {
+            let peakIndex = max(estimated ?? min(FertileWindow.daysBeforeOvulation, windowDays.count - 1), 1)
             let a = windowDays[peakIndex - 1], b = windowDays[peakIndex]
             let sameMonth = calendar.component(.month, from: a) == calendar.component(.month, from: b)
             detail = "Best chances around \(monthDay(a, calendar: calendar)) and "
@@ -242,7 +251,7 @@ enum TodayMenopauseWeek {
 
 // MARK: - Log Period
 
-/// What "Log Period" (on Today and in Cycles) does for a chosen first day, `start`: the cycle so far (days
+/// What "Log Period" on Today (and "Edit period start" in Cycles, `moveStart`) does for a chosen first day, `start`: the cycle so far (days
 /// before the start) moves to Past cycles, and a new cycle starts on that day with the same length. Tags
 /// already logged on the start day or later are kept on the new cycle's day with the same date (combined,
 /// never overwritten), or as their own event when the new cycle has no such day. Menopause entries are never
@@ -261,9 +270,10 @@ enum PeriodStartPlan {
         }
     }
 
-    /// True when today is already the first day of the current cycle, so there is nothing to log.
-    static func alreadyStartedToday(snapshot: PhaseWidgetSnapshot) -> Bool {
-        snapshot.cycleDay == 1 && snapshot.phase == .menstrual
+    /// True through the period days of the current cycle: that period is logged, so Today has nothing to log until
+    /// they are over. A wrong first day is changed in Cycles ("Edit period start").
+    static func isPeriodLogged(snapshot: PhaseWidgetSnapshot) -> Bool {
+        snapshot.cycleDay != nil && snapshot.phase == .menstrual
     }
 
     static func make(events: [Event], start: Date, cycleLength: Int, calendar: Calendar = .current) -> Result {
@@ -290,14 +300,28 @@ enum PeriodStartPlan {
         min(max(snapshot.averageCycleLength ?? snapshot.cycleLength ?? 28, cycleLengthRange.lowerBound), cycleLengthRange.upperBound)
     }
 
+    /// The length the sheet starts on for a chosen first day. The cycle that day finishes counts toward the average,
+    /// so the new cycle gets the same length the other screens show once it is in Past cycles.
+    static func defaultCycleLength(events: [Event], blocks: [ArchivedDataBlock], start: Date, today: Date,
+                                   calendar: Calendar = .current) -> Int {
+        let plan = make(events: events, start: start, cycleLength: 28, calendar: calendar)
+        let block = ArchivedDataBlock(date: today, groupedEvents: Dictionary(grouping: plan.archive, by: \.eventType)
+            .map { .init(eventType: $0.key, events: $0.value) })
+        let lengths = CycleLength.finished(events: plan.events, blocks: blocks + [block], calendar: calendar)
+        guard let usual = CycleLength.expected(lengths) else {
+            return defaultCycleLength(snapshot: PhaseWidgetSnapshot.make(events: events, archived: blocks, today: today))
+        }
+        return min(max(usual, cycleLengthRange.lowerBound), cycleLengthRange.upperBound)
+    }
+
     /// The first day of the current cycle (the earliest cycle event), nil with no cycle data.
     static func currentCycleStart(events: [Event], calendar: Calendar = .current) -> Date? {
         events.filter { $0.effectiveMode != .menopause }.map { calendar.startOfDay(for: $0.date) }.min()
     }
 
-    /// The last day of the latest Past cycle (Menopause blocks left out), nil with none.
+    /// The last day of the latest Past cycle (Menopause and tag-only blocks left out), nil with none.
     static func latestArchivedDay(blocks: [ArchivedDataBlock], calendar: Calendar = .current) -> Date? {
-        blocks.filter { $0.effectiveMode != .menopause }
+        blocks.filter(\.isCycle)
             .flatMap { $0.groupedEvents.flatMap(\.events) }
             .map { calendar.startOfDay(for: $0.date) }
             .max()
@@ -387,14 +411,81 @@ enum PeriodStartPlan {
         return Offer(actions: [.startNewCycle],
                      message: "\(sentenceWord) becomes day 1 of a new cycle. The days since your last period start move to "
                         + "Past cycles as one finished cycle, and predictions use it. Tags you logged from that day on stay. "
-                        + "Picked the wrong day? Log Period again and move the start.")
+                        + "Picked the wrong day? Edit the period start in Cycles.")
+    }
+
+    // MARK: Edit in Cycles
+
+    /// The Past cycle with the latest days (Menopause and tag-only blocks left out) and its place in `blocks`.
+    private static func latestCycle(in blocks: [ArchivedDataBlock]) -> (index: Int, block: ArchivedDataBlock)? {
+        func last(_ block: ArchivedDataBlock) -> Date { block.groupedEvents.flatMap(\.events).map(\.date).max() ?? .distantPast }
+        return blocks.enumerated().filter(\.element.isCycle).max { last($0.element) < last($1.element) }
+            .map { ($0.offset, $0.element) }
+    }
+
+    /// The days "Edit period start" can pick: up to `moveStartMaxDay` of the current cycle and never after today
+    /// (later is a new period, logged on Today), and back into the cycle before as long as that one keeps
+    /// `CyclePredictionService.minimumCycleLength` days. Nil with no current cycle.
+    static func editRange(events: [Event], blocks: [ArchivedDataBlock], today: Date,
+                          calendar: Calendar = .current) -> ClosedRange<Date>? {
+        guard let current = currentCycleStart(events: events, calendar: calendar) else { return nil }
+        let end = calendar.startOfDay(for: today)
+        var floor = calendar.date(byAdding: .day, value: -daysBack, to: end) ?? end
+        if let block = latestCycle(in: blocks)?.block {
+            let days = block.groupedEvents.flatMap(\.events).map { calendar.startOfDay(for: $0.date) }
+            let edge = days.min().flatMap { calendar.date(byAdding: .day, value: CyclePredictionService.minimumCycleLength, to: $0) }
+            if let edge { floor = max(floor, edge) }
+        }
+        let last = calendar.date(byAdding: .day, value: moveStartMaxDay - 1, to: current) ?? end
+        return min(floor, current)...max(current, min(end, last))
+    }
+
+    /// What saving an edit does, in plain words.
+    static func editMessage(events: [Event], start: Date, today: Date, calendar: Calendar = .current) -> String {
+        guard let current = currentCycleStart(events: events, calendar: calendar),
+              current != calendar.startOfDay(for: start) else {
+            return "Change the first day of this period, or the length of this cycle."
+        }
+        return "Your period start moves from \(dayWord(current, today: today, calendar: calendar)) to "
+            + "\(dayWord(start, today: today, calendar: calendar)). Your tags stay on their days, and the cycle before is "
+            + "adjusted to match."
+    }
+
+    /// "Remove this period": the current period was logged by accident. The latest finished cycle runs on as if it
+    /// never happened, at least `cycleLength` days long, and tags stay on their days, those kept in tag-only blocks
+    /// since then included. With no cycle in the `Event.maxLateDays` before it, there is no current cycle again and
+    /// tagged days are kept as luteal days in `newArchive`. Menopause entries are never touched.
+    static func removePeriod(events: [Event], blocks: [ArchivedDataBlock], cycleLength: Int,
+                             calendar: Calendar = .current) -> MoveResult {
+        let menopause = events.filter { $0.effectiveMode == .menopause }
+        let tagged = events.filter { $0.effectiveMode != .menopause && !$0.tags.isEmpty }
+        let before = latestCycle(in: blocks)?.block.groupedEvents.flatMap(\.events) ?? []
+        let days = before.filter { !$0.isLateCarrier }.map { calendar.startOfDay(for: $0.date) }
+        guard let startDay = days.min(), let lastDay = days.max(),
+              let removed = currentCycleStart(events: events, calendar: calendar),
+              let gap = calendar.dateComponents([.day], from: lastDay, to: removed).day, gap <= Event.maxLateDays,
+              let released = release(blocks, from: startDay, calendar: calendar) else {
+            return MoveResult(events: menopause, blocks: nil, newArchive: tagged.map(asLuteal))
+        }
+        let span = (calendar.dateComponents([.day], from: startDay, to: lastDay).day ?? 0) + 1
+        let generated = CycleGenerator.events(startDate: startDay, cycleLength: max(span, cycleLength))
+        let carried = released.events.filter { !$0.tags.isEmpty } + tagged
+        return MoveResult(events: menopause + carryOver(carried, onto: generated, calendar: calendar),
+                          blocks: released.blocks, newArchive: [])
+    }
+
+    private static func asLuteal(_ event: Event) -> Event {
+        var copy = event
+        copy.eventType = .luteal
+        return copy
     }
 
     // MARK: Carry over
 
     /// Puts tagged events dated today or later onto the generated days with the same date. Every event of a day
     /// is combined into that day (`EventStore.unionTags`, `Event.mergedIntensity`), keeping the first carried
-    /// event's mode. An event whose day the new cycle does not have is kept as it is, on its own day.
+    /// event's mode. A day after the new cycle's
+    /// last one is kept as a late day (`Event.lateDayNote`), so its tags never stretch the cycle.
     static func carryOver(_ carried: [Event], onto generated: [Event], calendar: Calendar) -> [Event] {
         var fresh = generated
         var extras: [Event] = []
@@ -402,7 +493,14 @@ enum PeriodStartPlan {
         for old in carried.sorted(by: { $0.date < $1.date }) {
             let day = calendar.startOfDay(for: old.date)
             guard let index = fresh.firstIndex(where: { calendar.startOfDay(for: $0.date) == day }) else {
-                extras.append(old)
+                if let same = extras.firstIndex(where: { calendar.startOfDay(for: $0.date) == day }) {
+                    extras[same].tags = EventStore.unionTags(extras[same].tags, adding: old.tags) ?? extras[same].tags
+                    extras[same].tagIntensity = Event.mergedIntensity(extras[same].tagIntensity, old.tagIntensity)
+                } else {
+                    var late = asLuteal(old)
+                    late.note = Event.lateDayNote
+                    extras.append(late)
+                }
                 continue
             }
             if let unioned = EventStore.unionTags(fresh[index].tags, adding: old.tags) {
@@ -444,6 +542,8 @@ enum PeriodStartPlan {
     /// them they join it as late luteal days (its length becomes right, nothing new appears in Past cycles).
     /// With no such cycle, untagged days are dropped and tagged ones are kept (`newArchive`) as
     /// luteal days too, so no tag is lost and the old start is not counted as a period.
+    /// A start earlier than the current one can reach into the latest Past cycle: that cycle then ends the day before,
+    /// and the tags on the days it gives up move to the new start's days.
     /// Tags from the start on carry over as in `make`. Menopause entries are never touched.
     static func moveStart(events: [Event], blocks: [ArchivedDataBlock], start: Date, cycleLength: Int,
                           calendar: Calendar = .current) -> MoveResult {
@@ -451,24 +551,20 @@ enum PeriodStartPlan {
         let menopause = events.filter { $0.effectiveMode == .menopause }
         let cycle = events.filter { $0.effectiveMode != .menopause }
         let before = cycle.filter { calendar.startOfDay(for: $0.date) < startDay }.sorted { $0.date < $1.date }
-        let carried = cycle.filter { calendar.startOfDay(for: $0.date) >= startDay && !$0.tags.isEmpty }
+        let released = release(blocks, from: startDay, calendar: calendar)
+        let blocks = released?.blocks ?? blocks
+        let carried = (cycle + (released?.events ?? []))
+            .filter { calendar.startOfDay(for: $0.date) >= startDay && !$0.tags.isEmpty }
         let fresh = carryOver(carried, onto: CycleGenerator.events(startDate: startDay, cycleLength: cycleLength),
                               calendar: calendar)
         let newEvents = menopause + fresh
 
         guard let firstBefore = before.first else {
-            return MoveResult(events: newEvents, blocks: nil, newArchive: [])
+            return MoveResult(events: newEvents, blocks: released?.blocks, newArchive: [])
         }
-        let tail = before.map { event -> Event in
-            var copy = event
-            copy.eventType = .luteal
-            return copy
-        }
+        let tail = before.map(asLuteal)
         let firstDay = calendar.startOfDay(for: firstBefore.date)
-        let latest = blocks.enumerated()
-            .filter { $0.element.effectiveMode != .menopause }
-            .max { $0.element.date < $1.element.date }
-        if let index = latest?.offset, let block = latest?.element,
+        if let (index, block) = latestCycle(in: blocks),
            let lastDay = block.groupedEvents.flatMap(\.events).map({ calendar.startOfDay(for: $0.date) }).max(),
            let gap = calendar.dateComponents([.day], from: lastDay, to: firstDay).day, (1...2).contains(gap) {
             var grouped = block.groupedEvents
@@ -481,6 +577,24 @@ enum PeriodStartPlan {
             newBlocks[index] = ArchivedDataBlock(id: block.id, date: block.date, groupedEvents: grouped, mode: block.mode)
             return MoveResult(events: newEvents, blocks: newBlocks, newArchive: [])
         }
-        return MoveResult(events: newEvents, blocks: nil, newArchive: tail.filter { !$0.tags.isEmpty })
+        return MoveResult(events: newEvents, blocks: released?.blocks, newArchive: tail.filter { !$0.tags.isEmpty })
+    }
+
+    /// The cycle blocks without their days from `day` on, and the events taken out; a block left empty goes. Nil when
+    /// no block reaches that far. Menopause blocks are never touched.
+    static func release(_ blocks: [ArchivedDataBlock], from day: Date,
+                        calendar: Calendar = .current) -> (blocks: [ArchivedDataBlock], events: [Event])? {
+        let isLater = { (event: Event) in calendar.startOfDay(for: event.date) >= day }
+        var released: [Event] = []
+        let kept = blocks.compactMap { block -> ArchivedDataBlock? in
+            let later = block.effectiveMode == .menopause ? [] : block.groupedEvents.flatMap(\.events).filter(isLater)
+            guard !later.isEmpty else { return block }
+            released += later
+            let grouped = block.groupedEvents
+                .map { ArchivedDataBlock.PhaseEvents(eventType: $0.eventType, events: $0.events.filter { !isLater($0) }) }
+                .filter { !$0.events.isEmpty }
+            return grouped.isEmpty ? nil : ArchivedDataBlock(id: block.id, date: block.date, groupedEvents: grouped, mode: block.mode)
+        }
+        return released.isEmpty ? nil : (kept, released)
     }
 }

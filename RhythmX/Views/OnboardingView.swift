@@ -233,7 +233,7 @@ struct OnboardingView: View {
             if !plan.archive.isEmpty {
                 _ = archivedDataStore.archiveCurrent(events: plan.archive, mode: appSettings.trackingMode == .planning ? .planning : .cycle)
             }
-            myEvents.replaceAll(plan.events)
+            myEvents.replaceAll(plan.events, estimate: .derived(from: plan.events))
             myEvents.reloadCalendarIcons()
             periodChosen = false
         }

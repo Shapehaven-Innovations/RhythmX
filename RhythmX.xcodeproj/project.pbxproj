@@ -31,6 +31,9 @@
 		1611608A07107D11424B7F89 /* DoctorReportBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAB939DD6F84409CB5555733 /* DoctorReportBuilder.swift */; };
 		1743A8649F1C48528B83EF50 /* CycleHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7BB691B9FC04FA8A35B6F0B /* CycleHistory.swift */; };
 		17ACB23F7A0F86AD48B559B0 /* PhaseWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13BD7FD863E3D2ABBE15B680 /* PhaseWidgetSnapshot.swift */; };
+		C1C1E0010000000000000001 /* CycleLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C1E0010000000000000003 /* CycleLength.swift */; };
+		C1C1E0020000000000000001 /* CycleForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C1E0020000000000000003 /* CycleForecast.swift */; };
+		C1C1E0030000000000000001 /* RunningCycleEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C1E0030000000000000003 /* RunningCycleEstimate.swift */; };
 		17F7CE86B67CB225DE3EFDE7 /* EnergyStoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72821C2F9D6AF31457B48A84 /* EnergyStoryTests.swift */; };
 		E5A1C0DE00000000000000A3 /* EnergySummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5A1C0DE00000000000000A4 /* EnergySummaryTests.swift */; };
 		199FC872A1AF9E62252B0D59 /* DoctorReportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEF44BE876CE571D491E9E30 /* DoctorReportTests.swift */; };
@@ -66,6 +69,9 @@
 		2D96A8CCA6A84C2E8EBF006A /* FlowGuideContentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85D198C8E6D446798A7D32AB /* FlowGuideContentTests.swift */; };
 		2F7454A654F0A64FEE080A3C /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42C348EB1E3479891C7797B3 /* DesignSystem.swift */; };
 		2FA438F5B21D68C752156DB6 /* CycleStatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8ECEFDF119A92EA1122A56 /* CycleStatsTests.swift */; };
+		C1C1E0010000000000000010 /* CycleLengthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C1E0010000000000000011 /* CycleLengthTests.swift */; };
+		C1C1E0020000000000000010 /* CycleForecastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C1E0020000000000000011 /* CycleForecastTests.swift */; };
+		C1C1E0030000000000000010 /* RunningCycleEstimateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C1E0030000000000000011 /* RunningCycleEstimateTests.swift */; };
 		30D392D1471882F7E992DE50 /* LegacySnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E359487DB19CE617C55B143 /* LegacySnapshotTests.swift */; };
 		31940338E284E0AF94382ED6 /* CycleOverviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 747209361265F9095E0E9FFC /* CycleOverviewTests.swift */; };
 		3376CBA0CA9867E587A2CF00 /* SkinScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1125999C6AC441245F1F0913 /* SkinScreenshotTests.swift */; };
@@ -118,6 +124,7 @@
 		639D663C5B1EFDC4FCF1BCB5 /* OnboardingFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3626A75B74FCE676354A5905 /* OnboardingFlowTests.swift */; };
 		63D0075958241A1B853BDE4D /* PhaseRingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DD4A676D24934843EE5550 /* PhaseRingView.swift */; };
 		6470B36942F23C8E97A2ADDA /* PhaseWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13BD7FD863E3D2ABBE15B680 /* PhaseWidgetSnapshot.swift */; };
+		C1C1E0010000000000000002 /* CycleLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C1E0010000000000000003 /* CycleLength.swift */; };
 		660370BF6B19507A8DED0EE6 /* InsightsChartCategoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ABEA49DEEA5FAD7ADE2B627 /* InsightsChartCategoryTests.swift */; };
 		66502DBB8FA64FE6A28840A1 /* FlowInsightsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F53A8C06921746BF826A28BD /* FlowInsightsTests.swift */; };
 		6683D43B22FFD249C1B551AA /* LegalLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDACC3114A6523C4E9EF0609 /* LegalLinks.swift */; };
@@ -340,6 +347,9 @@
 		1266E8AC105DFB74FF3A0B31 /* CalendarMonthModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarMonthModelTests.swift; sourceTree = "<group>"; };
 		132132DC463E2868100E73A4 /* RhythmXDebugSimulator.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = RhythmXDebugSimulator.entitlements; sourceTree = "<group>"; };
 		13BD7FD863E3D2ABBE15B680 /* PhaseWidgetSnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhaseWidgetSnapshot.swift; sourceTree = "<group>"; };
+		C1C1E0010000000000000003 /* CycleLength.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CycleLength.swift; sourceTree = "<group>"; };
+		C1C1E0020000000000000003 /* CycleForecast.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CycleForecast.swift; path = Services/CycleForecast.swift; sourceTree = "<group>"; };
+		C1C1E0030000000000000003 /* RunningCycleEstimate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RunningCycleEstimate.swift; path = Services/RunningCycleEstimate.swift; sourceTree = "<group>"; };
 		14A544138320A27F2CD291CD /* PaywallView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
 		14FAD9DE45347407AC7E36BA /* AppTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		1570A626499E0AB70CE41D40 /* QuickLogCardLogic.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuickLogCardLogic.swift; path = Services/QuickLogCardLogic.swift; sourceTree = "<group>"; };
@@ -434,6 +444,9 @@
 		5BBF48C6475EE04BA9DB8933 /* CycleGeneratorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CycleGeneratorTests.swift; sourceTree = "<group>"; };
 		5BDF3DAA61A86B6445F85CED /* NotificationsPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NotificationsPage.swift; path = Services/NotificationsPage.swift; sourceTree = "<group>"; };
 		5E8ECEFDF119A92EA1122A56 /* CycleStatsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CycleStatsTests.swift; sourceTree = "<group>"; };
+		C1C1E0010000000000000011 /* CycleLengthTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CycleLengthTests.swift; sourceTree = "<group>"; };
+		C1C1E0020000000000000011 /* CycleForecastTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CycleForecastTests.swift; sourceTree = "<group>"; };
+		C1C1E0030000000000000011 /* RunningCycleEstimateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RunningCycleEstimateTests.swift; sourceTree = "<group>"; };
 		607977BEC7C2719352F2142F /* SkinLogBody.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SkinLogBody.swift; sourceTree = "<group>"; };
 		60A959251D78EDE94100122F /* TagFormLogic.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TagFormLogic.swift; path = Services/TagFormLogic.swift; sourceTree = "<group>"; };
 		62C30663B211400605F588C2 /* PDFPageSetupTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PDFPageSetupTests.swift; sourceTree = "<group>"; };
@@ -710,6 +723,9 @@
 				5BBF48C6475EE04BA9DB8933 /* CycleGeneratorTests.swift */,
 				34987AA34C7654E51809BD29 /* MoonPhaseTests.swift */,
 				5E8ECEFDF119A92EA1122A56 /* CycleStatsTests.swift */,
+				C1C1E0010000000000000011 /* CycleLengthTests.swift */,
+				C1C1E0020000000000000011 /* CycleForecastTests.swift */,
+				C1C1E0030000000000000011 /* RunningCycleEstimateTests.swift */,
 				8C10E7AEDEEB58814E5B66F4 /* ArchivedDataStoreTests.swift */,
 				1266E8AC105DFB74FF3A0B31 /* CalendarMonthModelTests.swift */,
 				183D74EF5E4FAF4D48D11CDD /* TagParserTests.swift */,
@@ -977,6 +993,7 @@
 			isa = PBXGroup;
 			children = (
 				13BD7FD863E3D2ABBE15B680 /* PhaseWidgetSnapshot.swift */,
+				C1C1E0010000000000000003 /* CycleLength.swift */,
 				3C395301F409D0E970315AA6 /* FertileWindow.swift */,
 			);
 			path = Shared;
@@ -1062,6 +1079,8 @@
 				98956941C504966F184775E7 /* NotificationScheduler.swift */,
 				B9CB90A1309A46BBA6EB5152 /* ICSExporter.swift */,
 				E0AB50932A6815FFECE41803 /* CycleGenerator.swift */,
+				C1C1E0020000000000000003 /* CycleForecast.swift */,
+				C1C1E0030000000000000003 /* RunningCycleEstimate.swift */,
 				DF9FEE3F86C40EFB16F2F559 /* CalendarMonthModel.swift */,
 				1A0777E305B273B00F5A443E /* TagParser.swift */,
 				317D104D911C6D8B8E03C16C /* PhaseGuideContent.swift */,
@@ -1262,6 +1281,7 @@
 				2CA9799EE7C0467734FE8E70 /* PhaseWidgetViews.swift in Sources */,
 				FAE74524024F9AC5E20C5DF2 /* SharedDefaults.swift in Sources */,
 				6470B36942F23C8E97A2ADDA /* PhaseWidgetSnapshot.swift in Sources */,
+				C1C1E0010000000000000002 /* CycleLength.swift in Sources */,
 				A1F0DF5FA2B70FDA3C5BB5F2 /* AppSettings.swift in Sources */,
 				D091F76FD0FF947672D2F582 /* DesignSystem.swift in Sources */,
 				05D35E10157D9DC85C97CE67 /* Date+Extension.swift in Sources */,
@@ -1342,6 +1362,9 @@
 				7C1E2A9B4D5F60718293A4B5 /* LogPeriodSheet.swift in Sources */,
 				71A0B21EE56BD46F8C4F40C8 /* SharedDefaults.swift in Sources */,
 				17ACB23F7A0F86AD48B559B0 /* PhaseWidgetSnapshot.swift in Sources */,
+				C1C1E0010000000000000001 /* CycleLength.swift in Sources */,
+				C1C1E0020000000000000001 /* CycleForecast.swift in Sources */,
+				C1C1E0030000000000000001 /* RunningCycleEstimate.swift in Sources */,
 				0F5D4A10AD755E83C8B6E294 /* FertileWindow.swift in Sources */,
 				9D3FDD4B9E36B26615D4C6E9 /* FertileStore.swift in Sources */,
 				33DF5AFC5CD29E2313646AC2 /* TrackingMode.swift in Sources */,
@@ -1459,6 +1482,9 @@
 				4B6E38023C7CA68FB867FBA9 /* CycleGeneratorTests.swift in Sources */,
 				A723E22C87C729FF51AA465F /* MoonPhaseTests.swift in Sources */,
 				2FA438F5B21D68C752156DB6 /* CycleStatsTests.swift in Sources */,
+				C1C1E0010000000000000010 /* CycleLengthTests.swift in Sources */,
+				C1C1E0020000000000000010 /* CycleForecastTests.swift in Sources */,
+				C1C1E0030000000000000010 /* RunningCycleEstimateTests.swift in Sources */,
 				6AC0B4C680B458F5D426569D /* ArchivedDataStoreTests.swift in Sources */,
 				8308AAFAC6929C20643E6259 /* CalendarMonthModelTests.swift in Sources */,
 				8F0146EC3B12FC67CF85F48B /* TagParserTests.swift in Sources */,

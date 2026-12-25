@@ -80,6 +80,30 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(hero.headline, "2 days late")
     }
 
+    func testMenstrualHeroShowsPeriodDayNotCountdown() {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 32)
+        for offset in [0, 2] {
+            let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(offset))
+            XCTAssertEqual(s.phase, .menstrual)
+            let hero = TodayHero.make(mode: .cycle, snapshot: s, today: day(offset))
+            XCTAssertEqual(hero.eyebrow, "Menstrual")
+            XCTAssertEqual(hero.lead, "Period")
+            XCTAssertEqual(hero.headline, "Day \(offset + 1)")
+            XCTAssertEqual(hero.detail, "Next expected \(TodayHero.shortDate(day(32)))")
+        }
+    }
+
+    func testHeroCountsDownAgainAfterThePeriod() throws {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 32)
+        let offset = try XCTUnwrap((0..<32).first { d in
+            PhaseWidgetSnapshot.make(events: events, archived: [], today: day(d)).phase == .follicular
+        })
+        let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(offset))
+        let hero = TodayHero.make(mode: .cycle, snapshot: s, today: day(offset))
+        XCTAssertEqual(hero.lead, "Period in")
+        XCTAssertEqual(hero.headline, "\(32 - offset) days")
+    }
+
     func testNotOverdueHasNoOverdueDays() {
         let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
         XCTAssertNil(PhaseWidgetSnapshot.make(events: events, archived: [], today: day(13)).overdueDays)
@@ -179,14 +203,14 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
     private var cycleEvents: [Event] { CycleGenerator.events(startDate: anchor, cycleLength: 28) }
 
     func testInsideFertileWindow() {
-        let s = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(8))
+        let s = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(9))
         XCTAssertTrue(s.isFertileToday)
-        XCTAssertEqual(s.fertileEndsIn, 7)       // window runs through day(15)
+        XCTAssertEqual(s.fertileEndsIn, 7)       // window runs through day(16)
         XCTAssertNil(s.fertileStartsIn)
     }
 
     func testLastFertileDayEndsToday() {
-        let s = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(15))
+        let s = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(16))
         XCTAssertTrue(s.isFertileToday)
         XCTAssertEqual(s.fertileEndsIn, 0)
     }
@@ -194,12 +218,12 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
     func testBeforeWindowCountsDown() {
         let s = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(5))
         XCTAssertFalse(s.isFertileToday)
-        XCTAssertEqual(s.fertileStartsIn, 3)
+        XCTAssertEqual(s.fertileStartsIn, 4)
         XCTAssertNil(s.fertileEndsIn)
     }
 
     func testAfterWindowHasNothingUpcoming() {
-        let s = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(16))
+        let s = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(17))
         XCTAssertFalse(s.isFertileToday)
         XCTAssertNil(s.fertileStartsIn)
         XCTAssertNil(s.fertileEndsIn)
@@ -207,12 +231,12 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
 
     func testManualOverridesChangeSnapshot() {
         var o = FertileOverrides()
-        o.removed = [FertileWindow.dayKey(day(8))]
+        o.removed = [FertileWindow.dayKey(day(9))]
         o.added = [FertileWindow.dayKey(day(20))]
-        let early = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(7), fertileOverrides: o)
-        XCTAssertEqual(early.fertileStartsIn, 2)                     // day 8 removed, window now starts day 9
-        let late = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(16), fertileOverrides: o)
-        XCTAssertEqual(late.fertileStartsIn, 4)                      // manual day(20)
+        let early = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(8), fertileOverrides: o)
+        XCTAssertEqual(early.fertileStartsIn, 2)                     // day 9 removed, window now starts day 10
+        let late = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [], today: day(17), fertileOverrides: o)
+        XCTAssertEqual(late.fertileStartsIn, 3)                      // manual day(20)
     }
 
     func testNoDataHasNoFertileInfo() {
@@ -231,7 +255,7 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
     }
 
     func testAveragesPreferArchivedCycles() {
-        let start = Calendar.current.date(byAdding: .day, value: -90, to: anchor)!
+        let start = Calendar.current.date(byAdding: .day, value: -30, to: anchor)!
         let archivedEvents = CycleGenerator.events(startDate: start, cycleLength: 30)
         let grouped = Dictionary(grouping: archivedEvents, by: { $0.eventType })
             .map { ArchivedDataBlock.PhaseEvents(eventType: $0.key, events: $0.value) }

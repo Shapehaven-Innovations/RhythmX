@@ -3,9 +3,8 @@
 //  with a marker at today. A textbook-style pattern, never measured from the person's body and never medical
 //  advice; the chart says "Typical pattern, estimates only". Pure and deterministic.
 //
-//  The curves are drawn on a 28-day template. The app's own phase layout (CycleGenerator) keeps the menstrual,
-//  follicular and ovulation days fixed (days 1 to 16) and lets the luteal phase take the rest, so a cycle of
-//  another length maps days 1 to 16 unchanged and stretches or squeezes days 17 to the end onto 17 to 28.
+//  The curves are drawn on a 28-day template. A cycle keeps its period days, puts the
+//  estimated ovulation day (CycleGenerator) on the template's, and stretches or squeezes the days between.
 
 import Foundation
 
@@ -65,8 +64,10 @@ enum HormoneCurve {
     static let minLength = 20
     static let maxLength = 45
     static let samplesPerDay = 4
-    /// Days 1 to `fixedDays` are the same in every cycle length.
-    static let fixedDays = 16.0
+    /// The period days are the same in every cycle length.
+    static let fixedDays = Double(CycleGenerator.menstrualDays)
+    /// Ovulation on the template, a day or so after the LH peak.
+    static let templateOvulation = 15.0
     static let templateLength = 28.0
 
     static func clampedLength(_ length: Int) -> Int { min(max(length, minLength), maxLength) }
@@ -74,8 +75,10 @@ enum HormoneCurve {
     /// The 28-day template day for `day` of a cycle of `length` days.
     static func templateDay(_ day: Double, length: Int) -> Double {
         let length = Double(clampedLength(length))
+        let ovulation = Double(CycleGenerator.ovulationDay(cycleLength: Int(length)))
         guard day > fixedDays else { return day }
-        return fixedDays + (day - fixedDays) * (templateLength - fixedDays) / (length - fixedDays)
+        guard day > ovulation else { return fixedDays + (day - fixedDays) * (templateOvulation - fixedDays) / (ovulation - fixedDays) }
+        return templateOvulation + (day - ovulation) * (templateLength - templateOvulation) / (length - ovulation)
     }
 
     private static func bump(_ d: Double, center: Double, width: Double) -> Double {
@@ -116,14 +119,6 @@ enum HormoneCurve {
         let day = min(max(day, 1), length)
         return Marker(day: day, level: level(.progesterone, day: Double(day), length: length),
                       xFraction: Double(day - 1) / Double(length - 1))
-    }
-
-    /// The typical fertile window in cycle days: the ovulation phase days and the five days before the first
-    /// of them, as `FertileWindow.autoDays` marks them.
-    static func fertileBand(length: Int) -> ClosedRange<Double> {
-        let ovulation = CycleGenerator.phaseRanges(cycleLength: clampedLength(length)).first { $0.0 == .ovulation }?.1 ?? 13..<16
-        let first = Double(ovulation.lowerBound + 1)
-        return (first - Double(FertileWindow.daysBeforeOvulation))...Double(ovulation.upperBound)
     }
 
     /// The chart read aloud (VoiceOver).

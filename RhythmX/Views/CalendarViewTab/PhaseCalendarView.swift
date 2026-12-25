@@ -4,16 +4,28 @@ import SwiftUI
 
 struct PhaseCalendarView: View {
     @EnvironmentObject var eventStore: EventStore
+    @EnvironmentObject var archivedDataStore: ArchivedDataStore
     @EnvironmentObject var appSettings: AppSettings
     @EnvironmentObject var fertileStore: FertileStore
     @Binding var selectedDate: Date?
-    let predictedStart: Date?
-    @State private var month = CalendarMonthModel(containing: Date())
+    let forecast: CycleForecast?
+    @State private var month: CalendarMonthModel
+
+    init(selectedDate: Binding<Date?>, forecast: CycleForecast?, month: Date = Date()) {
+        _selectedDate = selectedDate
+        self.forecast = forecast
+        _month = State(initialValue: CalendarMonthModel(containing: month))
+    }
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
 
     var body: some View {
-        VStack(spacing: DS.Spacing.sm) {
+        let now = Date()
+        // Worked out once per draw, not for each of the 42 cells.
+        let phases = CalendarPhaseLookup.calendarPhases(events: eventStore.cycleEvents,
+                                                        archivedBlocks: archivedDataStore.cycleBlocks, today: now)
+        let fertileDays = fertileStore.days(events: eventStore.cycleEvents)
+        return VStack(spacing: DS.Spacing.sm) {
             HStack {
                 Text(month.title)
                     .font(DS.Font.sectionHeader)
@@ -33,25 +45,37 @@ struct PhaseCalendarView: View {
             LazyVGrid(columns: columns, spacing: 4) {
                 ForEach(Array(month.cells.enumerated()), id: \.offset) { _, cell in
                     if let day = cell {
-                        dayCell(day)
+                        dayCell(day, phase: phases[Calendar.current.startOfDay(for: day.date)],
+                                isFertile: fertileDays.contains(FertileWindow.dayKey(day.date)))
                     } else {
                         Color.clear.frame(height: 40)
                     }
                 }
+            }
+            if let note = forecast?.note {
+                Text(note)
+                    .font(DS.Font.caption)
+                    .foregroundColor(DS.Color.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .cardStyle()
     }
 
-    private func dayCell(_ day: CalendarDay) -> some View {
-        let now = Date()
-        let phase = CalendarPhaseLookup.phase(on: day.date, events: eventStore.cycleEvents, today: now)
+    private func dayCell(_ day: CalendarDay, phase: Event.EventType?, isFertile fertile: Bool) -> some View {
         let color = phase.map { appSettings.phaseColor(for: $0) }
         let isToday = Calendar.current.isDateInToday(day.date)
         let isSelected = selectedDate.map { Calendar.current.isDate($0, inSameDayAs: day.date) } ?? false
-        let fertile = fertileStore.isFertile(day.date, events: eventStore.cycleEvents)
-        let predicted = phase == nil && CalendarPhaseLookup.isPredictedPeriod(day.date, start: predictedStart, today: now)
+        let mark = forecast?.mark(on: day.date)
+        // Logged days keep their own look; VoiceOver and the day panel still give the estimate.
+        let drawn = phase == nil ? mark : nil
+        let predicted = drawn == .period
+        let fill: Color = switch drawn {
+        case .period: appSettings.phaseColor(for: .menstrual).opacity(ForecastStyle.periodOpacity)
+        case .shift: appSettings.phaseColor(for: .menstrual).opacity(ForecastStyle.shiftOpacity)
+        case .fertile, nil: color?.opacity(0.22) ?? .clear
+        }
 
         return Button {
             selectedDate = day.date
@@ -61,13 +85,16 @@ struct PhaseCalendarView: View {
                 .foregroundColor(isToday ? DS.Color.onAccent : DS.Color.primaryText)
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .background(
-                    Circle().fill(isToday ? (color ?? DS.Color.accent) : (color?.opacity(0.22) ?? .clear))
+                    Circle().fill(isToday ? (color ?? DS.Color.accent) : fill)
                 )
                 .overlay(alignment: .bottom) {
                     if fertile {
                         Capsule()
                             .fill(isToday ? DS.Color.onAccent : appSettings.phaseColor(for: .ovulation))
                             .frame(width: 14, height: 3)
+                            .padding(.bottom, 4)
+                    } else if drawn == .fertile {
+                        ForecastFertileBar(color: appSettings.phaseColor(for: .ovulation))
                             .padding(.bottom, 4)
                     }
                 }
@@ -79,11 +106,36 @@ struct PhaseCalendarView: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(
-            "\(day.date.formatted(date: .complete, time: .omitted))"
-            + (phase.map { ", \($0.displayName)" } ?? "")
-            + (predicted ? ", predicted period" : "")
-            + (fertile ? ", fertile window" : "")
-        )
+        .accessibilityLabel(spokenDay(day, phase: phase, mark: mark, isFertile: fertile))
+    }
+
+    private func spokenDay(_ day: CalendarDay, phase: Event.EventType?, mark: CycleForecast.Mark?, isFertile: Bool) -> String {
+        var parts = [day.date.formatted(date: .complete, time: .omitted)]
+        if let phase { parts.append(phase.displayName) }
+        if mark == .period { parts.append("period likely") }
+        if mark == .shift, let line = forecast?.line(for: day.date) { parts.append(line.lowercased()) }
+        if isFertile {
+            parts.append("fertile window")
+        } else if phase == nil, mark == .fertile {
+            parts.append("estimated fertile window")
+        }
+        return parts.joined(separator: ", ")
+    }
+}
+
+enum ForecastStyle {
+    static let periodOpacity = 0.16
+    static let shiftOpacity = 0.12
+}
+
+/// The fertile bar of a forecast cycle: dashed, where the running cycle's is solid.
+struct ForecastFertileBar: View {
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<3, id: \.self) { _ in Capsule().fill(color).frame(width: 4, height: 3) }
+        }
+        .frame(width: 16)
     }
 }

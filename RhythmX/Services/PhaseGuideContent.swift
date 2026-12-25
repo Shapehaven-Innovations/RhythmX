@@ -65,7 +65,7 @@ Cleveland Clinic (my.clevelandclinic.org): Dysmenorrhea; Ovulation pain; Basal b
 """
 2. Follicular Phase
 
-Approximate Timing: Day 1 to Day 13
+Approximate Timing: Day 1 until ovulation
 (Begins on Day 1, overlaps with menstruation until bleeding stops; continues up to ovulation)
 
 What’s Happening Biologically
@@ -91,7 +91,8 @@ Cleveland Clinic (my.clevelandclinic.org): Dysmenorrhea; Ovulation pain; Basal b
 """
 3. Ovulatory Phase
 
-Approximate Timing: Around Day 14 (in a 28-day cycle)
+Approximate Timing: Usually 12 to 14 days before your next period
+(Around the middle of a 28-day cycle, later in a longer one)
 
 What’s Happening Biologically
 Hormones: A surge in luteinizing hormone (LH) triggers the dominant follicle in the ovary to release the mature egg (ovum).
@@ -125,7 +126,7 @@ Cleveland Clinic (my.clevelandclinic.org): Dysmenorrhea; Ovulation pain; Basal b
 """
 4. Luteal Phase
 
-Approximate Timing: Day 15 to Day 28
+Approximate Timing: After ovulation until your next period
 
 What’s Happening Biologically
 Hormones: After the egg is released, the follicle transforms into the corpus luteum, which secretes progesterone (and some estrogen). Progesterone prepares the uterus for a possible pregnancy.

@@ -23,17 +23,15 @@ final class HormoneCurveTests: XCTestCase {
         }
     }
 
-    func testTwentyEightDayCycleUsesTheTemplateDaysUnchanged() {
-        for day in stride(from: 1.0, through: 28.0, by: 0.5) {
-            XCTAssertEqual(HormoneCurve.templateDay(day, length: 28), day, accuracy: 1e-9)
+    func testTheTemplateIsPinnedAtThePeriodTheOvulationDayAndTheEnd() {
+        for length in [20, 21, 28, 35, 45] {
+            for day in 1...5 { XCTAssertEqual(HormoneCurve.templateDay(Double(day), length: length), Double(day), accuracy: 1e-9) }
+            let ovulation = CycleGenerator.ovulationDay(cycleLength: length)
+            XCTAssertEqual(HormoneCurve.templateDay(Double(ovulation), length: length), 15, accuracy: 1e-9)
+            XCTAssertEqual(HormoneCurve.templateDay(Double(length), length: length), 28, accuracy: 1e-9)
+            let days = (1...length).map { HormoneCurve.templateDay(Double($0), length: length) }
+            XCTAssertTrue(zip(days, days.dropFirst()).allSatisfy { $0 < $1 }, "always forward, length \(length)")
         }
-    }
-
-    func testFollicularDaysAreTheSameInEveryLengthAndTheLutealPhaseStretches() {
-        XCTAssertEqual(HormoneCurve.templateDay(10, length: 35), 10, accuracy: 1e-9)
-        XCTAssertEqual(HormoneCurve.templateDay(16, length: 35), 16, accuracy: 1e-9)
-        XCTAssertEqual(HormoneCurve.templateDay(35, length: 35), 28, accuracy: 1e-9)
-        XCTAssertEqual(HormoneCurve.templateDay(22, length: 22), 28, accuracy: 1e-9)
     }
 
     private func peakDay(_ hormone: HormoneCurve.Hormone, length: Int) -> Double {
@@ -41,8 +39,9 @@ final class HormoneCurveTests: XCTestCase {
     }
 
     func testLHPeaksJustBeforeTheOvulationDays() {
-        XCTAssertEqual(peakDay(.lh, length: 28), 13.5, accuracy: 0.5)
-        XCTAssertEqual(peakDay(.lh, length: 35), 13.5, accuracy: 0.5)
+        // One to three days before the estimated ovulation day (16 of 28, 22 of 35).
+        XCTAssertEqual(peakDay(.lh, length: 28), 14.5, accuracy: 0.5)
+        XCTAssertEqual(peakDay(.lh, length: 35), 19.5, accuracy: 0.5)
     }
 
     func testProgesteronePeaksMidLutealAndMovesLaterInALongerCycle() {
@@ -81,12 +80,6 @@ final class HormoneCurveTests: XCTestCase {
         XCTAssertEqual(HormoneCurve.samples(length: 10).last?.day, 20)
     }
 
-    func testFertileBandMatchesTheAppsFertileWindow() {
-        // Ovulation phase days 14 to 16, and five days before the first of them (FertileWindow.autoDays).
-        XCTAssertEqual(HormoneCurve.fertileBand(length: 28), 9...16)
-        XCTAssertEqual(HormoneCurve.fertileBand(length: 35), 9...16)
-    }
-
     func testVoiceOverSummarySaysWhereTodayIsInPlainWords() {
         XCTAssertEqual(HormoneCurve.summary(day: 26, length: 28),
                        "Typical pattern, estimates only. Day 26 of 28: progesterone is usually falling.")
@@ -95,7 +88,7 @@ final class HormoneCurveTests: XCTestCase {
         XCTAssertTrue(HormoneCurve.summary(day: 14, length: 28).hasSuffix("LH and estrogen usually peak around now."))
         XCTAssertTrue(HormoneCurve.summary(day: 19, length: 28).hasSuffix("progesterone is usually rising."))
         XCTAssertTrue(HormoneCurve.summary(day: 22, length: 28).hasSuffix("progesterone is usually high."))
-        XCTAssertTrue(HormoneCurve.summary(day: 30, length: 35).hasSuffix("progesterone is usually falling."))
+        XCTAssertTrue(HormoneCurve.summary(day: 33, length: 35).hasSuffix("progesterone is usually falling."))
     }
 
     func testPhaseBandsFollowTheGeneratorAndCoverEveryDay() {

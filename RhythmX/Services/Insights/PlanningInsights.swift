@@ -36,7 +36,7 @@ struct PlanningInsights: Equatable {
 
     /// First to last fertile day, from `FertileWindow` (auto days plus the user's manual changes).
     let fertileWindow: ClosedRange<Date>?
-    /// The first ovulation-phase day of the current cycle.
+    /// The estimated ovulation day of the current cycle: the middle day of its ovulation phase.
     let likelyOvulation: Date?
     /// Days from today to the likely ovulation day; nil without a cycle or once that day has passed.
     let daysToOvulation: Int?
@@ -49,8 +49,10 @@ struct PlanningInsights: Equatable {
     let temperatures: [TempPoint]
     /// Ovulation test tags on cycle events, oldest first.
     let testResults: [TestPoint]
+    /// There is a cycle, but it is too uncertain for a window, and she marked no fertile days herself.
+    let isHardToEstimate: Bool
 
-    var hasCycle: Bool { likelyOvulation != nil || fertileWindow != nil }
+    var hasCycle: Bool { likelyOvulation != nil || fertileWindow != nil || isHardToEstimate }
     var latestTest: TestPoint? { testResults.last }
 
     /// Days before the window opens during which fertility reads as rising.
@@ -67,14 +69,10 @@ struct PlanningInsights: Equatable {
 
         let windowDays = FertileWindow.days(events: cycleEvents, overrides: overrides, calendar: calendar)
             .compactMap { date(fromDayKey: $0, calendar: calendar) }
-        let window: ClosedRange<Date>? = {
-            guard let first = windowDays.min(), let last = windowDays.max() else { return nil }
-            return first...last
-        }()
 
         // The current cycle is the one whose start (first day of a run of menstrual days) is the latest
         // on or before today; before any cycle has started, it is the earliest. Likely ovulation is the
-        // first ovulation-phase day inside that cycle, never an older cycle's day.
+        // middle ovulation-phase day inside that cycle, never an older cycle's day.
         let menstrualDays = Set(cycleEvents.filter { $0.eventType == .menstrual }.map { calendar.startOfDay(for: $0.date) })
         let cycleStarts = menstrualDays.filter { day in
             guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { return true }
@@ -91,7 +89,29 @@ struct PlanningInsights: Equatable {
             if let nextStart, day >= nextStart { return false }
             return true
         }
-        let likely = inCurrentCycle.min() ?? ovulationDays.min()
+        let candidates = Set(inCurrentCycle.isEmpty ? ovulationDays : inCurrentCycle).sorted()
+        let hidesEstimate = overrides.hidesEstimate == true
+        let likely = candidates.isEmpty || hidesEstimate ? nil : candidates[candidates.count / 2]
+
+        // The run of fertile days that holds the likely ovulation: a day she added on its own elsewhere in the
+        // cycle does not stretch the window to it, and a day she removed inside does not split it. Without that
+        // run, first to last.
+        let window: ClosedRange<Date>? = {
+            guard let first = windowDays.min(), let last = windowDays.max() else { return nil }
+            let estimated = FertileWindow.autoDays(events: cycleEvents, calendar: calendar)
+                .compactMap { date(fromDayKey: $0, calendar: calendar) }
+            let days = Set(windowDays).union(estimated)
+            guard let likely, days.contains(likely) else { return first...last }
+            func edge(_ step: Int) -> Date {
+                var day = likely
+                while let next = calendar.date(byAdding: .day, value: step, to: day), days.contains(next) { day = next }
+                return day
+            }
+            let run = edge(-1)...edge(1)
+            let kept = windowDays.filter(run.contains)
+            guard let start = kept.min(), let end = kept.max() else { return first...last }
+            return start...end
+        }()
 
         let tests = cycleEvents
             .flatMap { event in
@@ -150,7 +170,7 @@ struct PlanningInsights: Equatable {
         let level: Level
         if likely == today || testToday == .peak || testToday == .positive {
             level = .peak
-        } else if let window, window.contains(today) {
+        } else if windowDays.contains(today) {
             level = .high
         } else if let window, today < window.lowerBound, days(from: today, to: window.lowerBound) <= risingDays {
             level = .rising
@@ -165,7 +185,8 @@ struct PlanningInsights: Equatable {
             fertilityLevel: level,
             twoWeekWaitDay: twoWeekWaitDay,
             temperatures: temperatures,
-            testResults: tests
+            testResults: tests,
+            isHardToEstimate: hidesEstimate && window == nil && !candidates.isEmpty
         )
     }
 

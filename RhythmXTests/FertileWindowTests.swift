@@ -13,11 +13,11 @@ final class FertileWindowTests: XCTestCase {
 
     func testAutoWindowIsFiveDaysBeforeThroughEndOfOvulationPhase() {
         let auto = FertileWindow.autoDays(events: events)
-        XCTAssertEqual(auto.count, 8)                 // offsets 8...15 (ovulation phase is 13..15)
-        XCTAssertFalse(auto.contains(key(7)))
-        XCTAssertTrue(auto.contains(key(8)))
-        XCTAssertTrue(auto.contains(key(15)))
-        XCTAssertFalse(auto.contains(key(16)))
+        XCTAssertEqual(auto.count, 8)                 // offsets 9...16 (ovulation phase is 14...16)
+        XCTAssertFalse(auto.contains(key(8)))
+        XCTAssertTrue(auto.contains(key(9)))
+        XCTAssertTrue(auto.contains(key(16)))
+        XCTAssertFalse(auto.contains(key(17)))
     }
 
     func testNoOvulationMeansNoAutoWindow() {

@@ -33,7 +33,7 @@ struct InsightsHeroCard: View {
             (dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: DS.Spacing.sm))
                 : AnyLayout(HStackLayout())) {
-                stat(stats.averageCycleLength.map { "\($0)d" } ?? "-", "avg cycle")
+                stat(stats.averageCycleLength.map { "\($0)d" } ?? "-", "usual cycle")
                 stat(stats.nextPeriodEstimate.map { $0.startOfDay < Date().startOfDay ? "Overdue" : $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "-", "next period")
             }
         }

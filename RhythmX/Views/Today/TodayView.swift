@@ -30,7 +30,7 @@ struct TodayView: View {
     @State private var addTagAfterDetail = false
     @State private var showShare = false
     @State private var showLogPeriod = false
-    @State private var periodLogged = 0
+    @State private var periodLogCount = 0
     @State private var showSkin = false
     /// Bumped at midnight (and other significant time changes) and when the app becomes active, so the
     /// insights are written again for the new day.
@@ -57,11 +57,15 @@ struct TodayView: View {
         let perWeek = menopause.hotFlashesPerWeek
         let hero = TodayHero.make(mode: mode, snapshot: snapshot,
                                   fertileDays: FertileWindow.days(events: myEvents.cycleEvents, overrides: fertileStore.overrides),
+                                  ovulation: mode == .planning ? PlanningInsights.make(
+                                      events: myEvents.cycleEvents, overrides: fertileStore.overrides, today: today).likelyOvulation : nil,
                                   hotFlashes: (perWeek.last ?? 0, perWeek.count >= 2 ? perWeek[perWeek.count - 2] : 0),
                                   today: today)
         let palette = AuraPalette.make(phase: mode == .menopause ? nil : snapshot.phase, theme: DS.Theme.current,
                                        isDark: colorScheme == .dark, hour: Calendar.current.component(.hour, from: today))
-        let alreadyLogged = mode != .menopause && PeriodStartPlan.alreadyStartedToday(snapshot: snapshot)
+        let periodLogged = mode != .menopause && PeriodStartPlan.isPeriodLogged(snapshot: snapshot)
+        // Only Log Period locks; Log Test stays open in Planning.
+        let heroLocked = periodLogged && hero.action == .logPeriod
         let skinStats = SkinStats(events: myEvents.events, archivedBlocks: archivedDataStore.archivedBlocks,
                                   today: today, window: .all)
         let todaySkin = Self.skinTags(on: today, events: myEvents.events)
@@ -93,11 +97,27 @@ struct TodayView: View {
                     TodayHeroView(hero: hero, mode: mode, snapshot: snapshot,
                                   menopauseDays: TodayMenopauseWeek.dailyCounts(events: myEvents.events, today: today),
                                   palette: palette,
-                                  actionTitle: alreadyLogged ? "Period logged" : nil,
-                                  actionDisabled: alreadyLogged) {
+                                  actionTitle: heroLocked ? "Period logged" : nil,
+                                  actionDisabled: heroLocked) {
                         perform(hero.action)
                     }
                     .padding(.top, DS.Spacing.sm)
+
+                    // Planning's moon logs a test, so its period is logged here.
+                    if mode == .planning {
+                        Button { showLogPeriod = true } label: {
+                            Text(periodLogged ? "Period logged" : "Log Period")
+                                .font(DS.Font.label.weight(.semibold))
+                                .foregroundStyle(periodLogged ? DS.Color.primaryText.opacity(0.75) : DS.Color.accent)
+                                .padding(.horizontal, DS.Spacing.sm)
+                                .frame(minHeight: 36)
+                        }
+                        .rhythmGlassButtonStyle()
+                        .tint(DS.Color.accent)
+                        .disabled(periodLogged)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.vertical, DS.Spacing.sm)
+                    }
 
                     if let insights {
                         moodLine(insights.moodLine)
@@ -121,7 +141,8 @@ struct TodayView: View {
                     if mode != .menopause {
                         let history = CycleHistory.make(events: myEvents.events, archivedBlocks: archivedDataStore.archivedBlocks)
                         let cards = PhaseNow.cards(history: history, overview: CycleOverview.make(
-                            history: history, events: myEvents.events, snapshot: snapshot, mode: mode, today: today))
+                            history: history, events: myEvents.events, snapshot: snapshot, mode: mode, today: today,
+                            hidesOvulation: fertileStore.overrides.hidesEstimate == true))
                         if !cards.isEmpty {
                             PhaseNowCards(cards: cards, onOpen: open)
                                 .padding(.top, DS.Spacing.lg)
@@ -175,11 +196,11 @@ struct TodayView: View {
             }
             .rhythmZoomTransition(sourceID: model.tile.id, in: tileZoom)
         }
-        // The first day, the length and the consequence live in the shared sheet (also opened from Cycles).
+        // The first day, the length and the consequence live in the shared sheet (Cycles opens it to edit).
         .sheet(isPresented: $showLogPeriod) {
-            LogPeriodSheet(now: now) { periodLogged += 1 }
+            LogPeriodSheet(now: now) { periodLogCount += 1 }
         }
-        .sensoryFeedback(.success, trigger: periodLogged)
+        .sensoryFeedback(.success, trigger: periodLogCount)
         .task(id: insightsKey) { await loadInsights() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             clockTick += 1
@@ -327,7 +348,8 @@ struct TodayView: View {
                          archivedBlocks: archivedDataStore.archivedBlocks, insights: insights,
                          facts: facts, snapshot: snapshot, hotFlashWeeks: hotFlashWeeks,
                          sharerName: appSettings.sharerName, today: today,
-                         sleep: appSettings.healthReadSleep ? healthSync.importedSleep : [:])
+                         sleep: appSettings.healthReadSleep ? healthSync.importedSleep : [:],
+                         overrides: fertileStore.overrides)
     }
 
     /// The link on a "Your phase now" card.
@@ -347,7 +369,8 @@ struct TodayView: View {
     static func detailModel(tile: DailyInsightTile, mode: TrackingMode, events: [Event], archivedBlocks: [ArchivedDataBlock],
                             insights: DailyInsights?, facts: InsightFacts, snapshot: PhaseWidgetSnapshot,
                             hotFlashWeeks: [Int], sharerName: String, today: Date,
-                            sleep: [Date: TimeInterval] = [:]) -> DailyInsightDetailModel {
+                            sleep: [Date: TimeInterval] = [:],
+                            overrides: FertileOverrides = FertileOverrides()) -> DailyInsightDetailModel {
         let phase = mode == .menopause ? nil : snapshot.phase
         let cycleBlocks = archivedBlocks.filter { $0.effectiveMode != .menopause }
         let modeEvents = events.filter { ($0.effectiveMode == .menopause) == (mode == .menopause) }
@@ -374,16 +397,25 @@ struct TodayView: View {
         let cards = ShareCardModel.cards(for: ShareCardInput(
             mode: mode, insights: insights ?? TemplateInsightWriter().insights(for: facts), facts: facts,
             fertileToday: snapshot.isFertileToday, fertileStartsIn: snapshot.fertileStartsIn, sharerName: sharerName))
+        let window = PlanningInsights.make(events: modeEvents, overrides: overrides, today: today).fertileWindow
+        let band = window.flatMap { window -> ClosedRange<Double>? in
+            guard let start = snapshot.cycleStartDate?.startOfDay else { return nil }
+            func day(_ date: Date) -> Double { Double((Calendar.current.dateComponents([.day], from: start, to: date).day ?? 0) + 1) }
+            let band = day(window.lowerBound)...day(window.upperBound)
+            // Fertile days she marked in an earlier cycle are not on this chart.
+            return band.overlaps(1...Double(snapshot.cycleLength ?? 28)) ? band : nil
+        }
         let content = InsightDetailContent.make(
             tile: tile, mode: mode, phase: phase, cycleDay: snapshot.cycleDay,
             cycleLength: snapshot.cycleLength ?? snapshot.averageCycleLength ?? 28, hotFlashWeeks: hotFlashWeeks,
-            choices: choices, patternPick: patternPick, leadingPicks: leading, shareKinds: Set(cards.map(\.kind)))
+            choices: choices, patternPick: patternPick, leadingPicks: leading, fertileBand: band, shareKinds: Set(cards.map(\.kind)))
         var model = DailyInsightDetailModel(tile: tile, content: content, facts: facts, mode: mode, phase: phase,
                                             today: today, shareCard: cards.first { $0.kind == content.shareKind }, history: history)
         if let history, let day = snapshot.cycleDay {
             if tile.kind == .cycleDay {
                 model.flow = FlowInsights.make(history: history, events: events)
-                model.overview = CycleOverview.make(history: history, events: events, snapshot: snapshot, mode: mode, today: today)
+                model.overview = CycleOverview.make(history: history, events: events, snapshot: snapshot, mode: mode, today: today,
+                                                    hidesOvulation: overrides.hidesEstimate == true)
             } else if tile.kind == .energy {
                 model.energy = EnergyStory.make(history: history, cycleDay: day,
                                                 cycleLength: snapshot.cycleLength ?? snapshot.averageCycleLength ?? day, sleep: sleep, today: today)

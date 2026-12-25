@@ -31,8 +31,8 @@ final class CycleStatsTests: XCTestCase {
 
     func testCurrentCycleMidOvulation() {
         let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
-        let s = vm(events: events).cycleStats(today: day(13))
-        XCTAssertEqual(s.currentCycleDay, 14)
+        let s = vm(events: events).cycleStats(today: day(15))
+        XCTAssertEqual(s.currentCycleDay, 16)
         XCTAssertEqual(s.currentPhase, .ovulation)
         XCTAssertEqual(s.averageCycleLength, 28)
         XCTAssertEqual(s.averagePeriodLength, 5)
@@ -97,14 +97,15 @@ final class CycleStatsTests: XCTestCase {
         let grouped = Dictionary(grouping: plan.archive, by: { $0.eventType })
             .map { ArchivedDataBlock.PhaseEvents(eventType: $0.key, events: $0.value) }
         let archived = ArchivedDataBlock(date: anchor, groupedEvents: grouped)
-        XCTAssertEqual(vm(blocks: [archived]).cycleStats(today: day(31)).averageCycleLength, 31,
+        XCTAssertEqual(vm(blocks: [archived]).cycleStats(today: day(31)).averageCycleLength, 30, "31 and a typical 29")
+        XCTAssertEqual(CycleLength.finished(events: [], blocks: [archived]), [31],
                        "the finished cycle really lasted 31 days")
     }
 
     func testAveragesFromArchivesWhenNoCurrentCycle() {
         let blocks = [block(length: 28, start: day(-60)), block(length: 30, start: day(-30))]
         let s = vm(blocks: blocks).cycleStats(today: anchor)
-        XCTAssertEqual(s.averageCycleLength, 29)
+        XCTAssertEqual(s.averageCycleLength, 30, "two 30-day cycles, start to start, and a typical 29")
         XCTAssertEqual(s.averagePeriodLength, 5)
         XCTAssertNil(s.currentCycleDay)
         XCTAssertNotNil(s.nextPeriodEstimate)

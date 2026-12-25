@@ -4,11 +4,14 @@ import Foundation
 extension InsightsViewModel {
 
     struct CycleStats: Equatable {
+        /// Her usual cycle length (`CycleLength.expected`).
         var averageCycleLength: Int?
         var averagePeriodLength: Int?
         var currentCycleDay: Int?
         var currentPhase: Event.EventType?
         var nextPeriodEstimate: Date?
+        /// The running cycle's own length, the one the next period date is counted from; not the average.
+        var currentCycleLength: Int?
     }
 
     func cycleStats(today: Date = Date()) -> CycleStats {
@@ -18,13 +21,8 @@ extension InsightsViewModel {
         let currentStart = currentDates.min()?.startOfDay
         let currentSpan = Self.spanDays(currentDates)
 
-        // Cycle length: archived cycles when present, else the current one.
-        // Blocks under `CyclePredictionService.minimumCycleLength` days are not real cycles and are left out.
-        // Archived late days do count: the finished cycle really lasted that long.
-        let archivedSpans = archivedBlocks.compactMap {
-            Self.spanDays($0.groupedEvents.flatMap { $0.events }.map(\.date))
-        }.filter { $0 >= CyclePredictionService.minimumCycleLength }
-        let cycleLengths = archivedSpans.isEmpty ? (currentSpan.map { [$0] } ?? []) : archivedSpans
+        // Her usual cycle length from the finished cycles, else the running one's own length.
+        let usualLength = CycleLength.expected(CycleLength.finished(events: events, blocks: archivedBlocks)) ?? currentSpan
 
         // Period length: count of menstrual days.
         let archivedPeriods = archivedBlocks.compactMap { block -> Int? in
@@ -56,11 +54,12 @@ extension InsightsViewModel {
         }
 
         return CycleStats(
-            averageCycleLength: Self.average(cycleLengths),
+            averageCycleLength: usualLength,
             averagePeriodLength: Self.average(periodLengths),
             currentCycleDay: day,
             currentPhase: phase,
-            nextPeriodEstimate: next
+            nextPeriodEstimate: next,
+            currentCycleLength: currentSpan
         )
     }
 

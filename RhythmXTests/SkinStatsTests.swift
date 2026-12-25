@@ -64,7 +64,7 @@ final class SkinStatsTests: XCTestCase {
     }
 
     func testPercentUsesLoggedDaysNotPhaseDays() {
-        // 26-day cycle: luteal is offsets 16..<26, ten days. Four logged, two chin flares.
+        // 26-day cycle: luteal is offsets 15..<26, eleven days. Four logged, two chin flares.
         let events = cycle(start: base, length: 26, tags: [
             16: "Skin:Chin/Acne", 17: "Skin:Chin/Breakout", 18: "Skin:Chin/Clear", 19: "Skin:Back/Clear"
         ])
@@ -87,7 +87,7 @@ final class SkinStatsTests: XCTestCase {
     }
 
     func testClearIsNotAFlare() {
-        let events = cycle(start: base, tags: [16: "Skin:Chin/Clear", 17: "Skin:Chin/Clear", 18: "Skin:Face/Clear"])
+        let events = cycle(start: base, tags: [17: "Skin:Chin/Clear", 18: "Skin:Chin/Clear", 19: "Skin:Face/Clear"])
         let s = stats(events)
         XCTAssertEqual(s.loggedDays, 3)
         XCTAssertTrue(s.rows().isEmpty)
@@ -95,7 +95,7 @@ final class SkinStatsTests: XCTestCase {
     }
 
     func testKindFilterMatchesAnyKind() {
-        let tags = [16: "Skin:Chin/Acne+Breakout", 17: "Skin:Chin/Acne+Breakout", 18: "Skin:Chin/Acne+Breakout"]
+        let tags = [17: "Skin:Chin/Acne+Breakout", 18: "Skin:Chin/Acne+Breakout", 19: "Skin:Chin/Acne+Breakout"]
         let acne = stats(cycle(start: base, tags: tags), kinds: SkinStats.KindFilter.acneBreakout.kinds)
         XCTAssertEqual(cell(acne, .chin, .luteal)?.percent, 100)
         let oily = stats(cycle(start: base, tags: tags), kinds: SkinStats.KindFilter.oily.kinds)
@@ -104,7 +104,7 @@ final class SkinStatsTests: XCTestCase {
     }
 
     func testLegacyAcneCountsAsFaceAcneUnderAcneFilterOnly() {
-        let tags = [16: "Other:Acne", 17: "Other:Acne", 18: "Other:Acne"]
+        let tags = [17: "Other:Acne", 18: "Other:Acne", 19: "Other:Acne"]
         let any = stats(cycle(start: base, tags: tags))
         XCTAssertEqual(cell(any, .face, .luteal)?.percent, 100)
         XCTAssertEqual(any.rows().first?.topKind, .acne)

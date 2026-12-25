@@ -79,7 +79,7 @@ final class ModeFilterTests: XCTestCase {
     func testPredictionIgnoresMenopauseBlocks() {
         let cycleBlock = block(startingAt: anchor, cycleLength: 28)
         let baseline = CyclePredictionService.predictedStartDate(from: [cycleBlock])
-        XCTAssertEqual(baseline, day(28))
+        XCTAssertEqual(baseline, day(29), "28 and a typical 29, rounded up")
 
         // A later menopause block with a very different span must not move the estimate.
         let later = block(startingAt: day(60), cycleLength: 90, mode: .menopause)
@@ -94,19 +94,19 @@ final class ModeFilterTests: XCTestCase {
         let cycleBlock = block(startingAt: anchor, cycleLength: 28)
         let tinyEvents = (28..<31).map { Event(eventType: .menstrual, date: day($0), note: "") }
         let tiny = ArchivedDataBlock(date: day(31), groupedEvents: [.init(eventType: .menstrual, events: tinyEvents)])
-        XCTAssertEqual(CyclePredictionService.predictedStartDate(from: [cycleBlock, tiny]), day(28 + 28),
-                       "only the 28 day cycle is averaged; the estimate counts from the latest start")
+        XCTAssertEqual(CyclePredictionService.predictedStartDate(from: [cycleBlock, tiny]), day(28 + 29),
+                       "only the 28 day cycle counts, with a typical 29; the estimate counts from the latest start")
         XCTAssertNil(CyclePredictionService.predictedStartDate(from: [tiny]), "a tiny block alone predicts nothing")
 
         let stats = InsightsViewModel(events: [], archivedBlocks: [cycleBlock, tiny], appSettings: AppSettings())
             .cycleStats(today: day(40))
-        XCTAssertEqual(stats.averageCycleLength, 28)
+        XCTAssertEqual(stats.averageCycleLength, 29)
     }
 
     // MARK: - Widget snapshot
 
     func testWidgetSnapshotIgnoresMenopauseEvents() {
-        let cycleBlock = block(startingAt: day(-60), cycleLength: 30)
+        let cycleBlock = block(startingAt: day(-30), cycleLength: 30)
         let menopauseBlock = block(startingAt: day(60), cycleLength: 90, mode: .menopause)
 
         let cycleOnly = PhaseWidgetSnapshot.make(events: cycleEvents, archived: [cycleBlock], today: day(13))

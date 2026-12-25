@@ -24,25 +24,11 @@ struct EventsCalendarView: View {
         ).cycleStats()
     }
 
-    private var legend: some View {
-        FlowLayout(spacing: DS.Spacing.md) {
-            ForEach(Event.EventType.allCases) { phase in
-                HStack(spacing: DS.Spacing.xs) {
-                    MoonPhaseView(phase: phase.moonPhase, color: appSettings.phaseColor(for: phase), size: 12)
-                    Text(phase.rawValue.capitalized)
-                        .font(DS.Font.micro)
-                        .foregroundColor(DS.Color.secondaryText)
-                }
-            }
-            HStack(spacing: DS.Spacing.xs) {
-                Capsule()
-                    .fill(appSettings.phaseColor(for: .ovulation))
-                    .frame(width: 12, height: 3)
-                Text("Fertile window")
-                    .font(DS.Font.micro)
-                    .foregroundColor(DS.Color.secondaryText)
-            }
-        }
+    /// Menopause mode has no forecast.
+    private var forecast: CycleForecast? {
+        guard appSettings.trackingMode != .menopause else { return nil }
+        return CycleForecast.make(events: eventStore.cycleEvents, archivedBlocks: archivedDataStore.cycleBlocks, today: Date(),
+                                  chosenLength: eventStore.chosenLength)
     }
 
     private var syncedChip: some View {
@@ -69,6 +55,7 @@ struct EventsCalendarView: View {
     }
 
     var body: some View {
+        let forecast = forecast
         NavigationStack {
             ScrollView {
                 VStack(spacing: DS.Spacing.md) {
@@ -76,10 +63,10 @@ struct EventsCalendarView: View {
                         PredictionBannerView(daysUntil: days)
                     }
                     TodayCard(stats: stats)
-                    PhaseCalendarView(selectedDate: $dateSelected, predictedStart: stats.nextPeriodEstimate)
-                    legend
+                    PhaseCalendarView(selectedDate: $dateSelected, forecast: forecast)
+                    CalendarLegend(showsForecast: forecast != nil)
                     if let selected = dateSelected {
-                        DayPanelView(date: selected)
+                        DayPanelView(date: selected, forecast: forecast)
                     }
                     // The only other 2.0 change on this tab: a chip while Apple Calendar sync (Plus) is on and
                     // working. Without calendar access the chip is hidden and the Settings card explains why.
@@ -122,6 +109,45 @@ struct EventsCalendarView: View {
             .onReceive(NotificationCenter.default.publisher(for: .rhythmxPromptNotifications)) { _ in
                 showNotificationPrompt = true
             }
+        }
+    }
+}
+
+struct CalendarLegend: View {
+    let showsForecast: Bool
+    @EnvironmentObject var appSettings: AppSettings
+
+    var body: some View {
+        FlowLayout(spacing: DS.Spacing.md) {
+            ForEach(Event.EventType.allCases) { phase in
+                item(phase.rawValue.capitalized) {
+                    MoonPhaseView(phase: phase.moonPhase, color: appSettings.phaseColor(for: phase), size: 12)
+                }
+            }
+            item("Fertile window") {
+                Capsule().fill(appSettings.phaseColor(for: .ovulation)).frame(width: 12, height: 3)
+            }
+            if showsForecast {
+                let period = appSettings.phaseColor(for: .menstrual)
+                item("Period likely") {
+                    Circle().fill(period.opacity(ForecastStyle.periodOpacity))
+                        .overlay(Circle().strokeBorder(period, style: StrokeStyle(lineWidth: 1, dash: [2, 1.5])))
+                        .frame(width: 12, height: 12)
+                }
+                item("Could shift to") {
+                    Circle().fill(period.opacity(2 * ForecastStyle.shiftOpacity)).frame(width: 12, height: 12)
+                }
+                item("Fertile, likely") { ForecastFertileBar(color: appSettings.phaseColor(for: .ovulation)) }
+            }
+        }
+    }
+
+    private func item(_ name: String, @ViewBuilder swatch: () -> some View) -> some View {
+        HStack(spacing: DS.Spacing.xs) {
+            swatch().accessibilityHidden(true)
+            Text(name)
+                .font(DS.Font.micro)
+                .foregroundColor(DS.Color.secondaryText)
         }
     }
 }

@@ -91,6 +91,9 @@ final class CalendarPDFTests: XCTestCase {
         }
         XCTAssertTrue(text.contains("Menstrual"), "the legend names the phases")
         XCTAssertTrue(text.contains("Fertile window"))
+        for name in ["Period likely", "Could shift to", "Fertile, likely", "Today"] {
+            XCTAssertTrue(text.contains(name), "the legend names \(name)")
+        }
     }
 
     func testSparseMonthWithNoEventsStillRenders() throws {
@@ -113,7 +116,7 @@ final class CalendarPDFTests: XCTestCase {
         let days = r.tintedDays(month: october)
         XCTAssertNil(days[date(2026, 10, 1)], "a menopause day is never tinted by a cycle phase")
         XCTAssertEqual(days[date(2026, 10, 3)], .menstrual)
-        XCTAssertEqual(days[date(2026, 10, 16)], .ovulation)
+        XCTAssertEqual(days[date(2026, 10, 18)], .ovulation)
         XCTAssertFalse(r.fertileDays(month: october).contains(FertileWindow.dayKey(date(2026, 9, 26))),
                        "the fertile window comes from cycle ovulation days only")
     }
@@ -129,9 +132,24 @@ final class CalendarPDFTests: XCTestCase {
         let blocks = [block(start: date(2026, 8, 10)), block(start: date(2026, 9, 7)),
                       block(start: date(2026, 9, 20), mode: .menopause)]
         let r = renderer(blocks: blocks)
-        let predicted = r.predictedDays(month: october, today: date(2026, 10, 1))
+        let predicted = r.forecastDays(month: october, today: date(2026, 10, 1)).filter { $0.value == .period }.keys
         XCTAssertEqual(predicted.min(), date(2026, 10, 5), "28 days after September 7, not shaped by the menopause block")
         XCTAssertEqual(predicted.count, 5)
+    }
+
+    /// The printed month carries the Calendar tab's marks: logged days keep their phase, and later months are filled too.
+    func testForecastDaysOfTheMonth() {
+        let r = renderer(events: CycleGenerator.events(startDate: date(2026, 10, 3), cycleLength: 28))
+        XCTAssertEqual(r.forecastDays(month: october, today: today)[date(2026, 10, 31)], .period)
+        XCTAssertNil(r.forecastDays(month: october, today: today)[date(2026, 10, 28)], "a day of the running cycle keeps its phase")
+        let november = r.forecastDays(month: date(2026, 11, 1), today: today)
+        XCTAssertEqual(november[date(2026, 11, 4)], .period)
+        XCTAssertEqual(november[date(2026, 11, 5)], .shift)
+        XCTAssertEqual(november[date(2026, 11, 15)], .fertile)
+        XCTAssertEqual(november[date(2026, 11, 28)], .period)
+        let hidden = CalendarPDFRenderer(events: CycleGenerator.events(startDate: date(2026, 10, 3), cycleLength: 28), archivedBlocks: [],
+                                         showsForecast: false)
+        XCTAssertTrue(hidden.forecastDays(month: october, today: today).isEmpty, "Menopause mode")
     }
 
     // MARK: - App icon
