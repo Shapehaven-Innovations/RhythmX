@@ -1,10 +1,9 @@
 //  SkinLogBody.swift
 //
-//  The Skin category body of the Add Tags sheet. Two styles build the same composite tag:
-//  Chips (Where, What, Colour cards) and Body map (Face, Body front, Body back, then one card for the
-//  picked area). Picks sync live into one `TagPick(category: .skin, ...)` in the tray, replacing any tray pick for
-//  the same area; the sheet's "Add Tags" button saves them like every other tag. At accessibility text sizes the
-//  map is hidden and the Chips style is used.
+//  The Skin category body of the Add Tags sheet: a body map (Face, Body front, Body back), then one card
+//  for the picked area. Picks sync live into one `TagPick(category: .skin, ...)` in the tray, replacing any tray pick for
+//  the same area; the sheet's "Add Tags" button saves them like every other tag. At accessibility text sizes
+//  the map's labels do not fit, so the areas are a list instead.
 
 import SwiftUI
 
@@ -12,7 +11,6 @@ struct SkinLogBody: View {
     @Binding var selection: TagSelection
     /// Parsed Skin tags already on the chosen day (for the dots on the map and the side tabs).
     let loggedToday: [SkinTag]
-    @AppStorage("skinLogStyle") private var style: String = "chips"
 
     @State private var area: SkinTag.Area?
     @State private var kinds: Set<SkinTag.Kind> = []
@@ -23,7 +21,6 @@ struct SkinLogBody: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
-    private var showsMap: Bool { style == "map" && !isAccessibilitySize }
     private var loggedAreas: Set<SkinTag.Area> { Set(loggedToday.map(\.area)) }
 
     /// The entry as picked so far; nil until an area and at least one type are picked.
@@ -43,13 +40,10 @@ struct SkinLogBody: View {
                     .foregroundColor(DS.Color.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, DS.Spacing.md)
+                areaList
             } else {
-                SkinSegmentedTabs(options: [("chips", "Chips", false), ("map", "Body map", false)],
-                                  selection: $style, label: "Log style")
-                    .padding(.horizontal, 12)
+                map
             }
-
-            if showsMap { mapStyle } else { chipsStyle }
 
             Text("Not here? Pick Other and add a note to the day.")
                 .font(DS.Font.caption)
@@ -67,9 +61,9 @@ struct SkinLogBody: View {
         if reduceMotion { change() } else { withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) { change() } }
     }
 
-    // MARK: - Chips style
+    // MARK: - Area list (accessibility text sizes)
 
-    private var chipsStyle: some View {
+    private var areaList: some View {
         VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 12) {
                 stepHeader(1, "Where", note: "one area per entry")
@@ -153,9 +147,9 @@ struct SkinLogBody: View {
         }
     }
 
-    // MARK: - Body map style
+    // MARK: - Body map
 
-    private var mapStyle: some View {
+    private var map: some View {
         VStack(spacing: 14) {
             SkinSegmentedTabs(options: BodyMapSide.allCases.map { s in
                                   (s, s.title, !loggedAreas.isDisjoint(with: BodyMapShapes.areas(for: s)))

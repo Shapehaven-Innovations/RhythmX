@@ -11,7 +11,6 @@ final class SkinTapFlowTests: XCTestCase {
 
     private var host: UIHostingController<AnyView>!
     private var window: UIWindow!
-    private var savedStyle: Any?
     private var savedRoot: UIViewController?
 
     /// SwiftUI builds its accessibility tree only while an assistive client is on, so turn automation on.
@@ -24,8 +23,6 @@ final class SkinTapFlowTests: XCTestCase {
 
     override func setUp() async throws {
         Self.automation(true)
-        savedStyle = UserDefaults.standard.object(forKey: "skinLogStyle")
-        UserDefaults.standard.set("chips", forKey: "skinLogStyle")
         window = try XCTUnwrap(UIApplication.shared.connectedScenes
             .compactMap { ($0 as? UIWindowScene)?.keyWindow ?? ($0 as? UIWindowScene)?.windows.first }.first)
         savedRoot = window.rootViewController
@@ -58,8 +55,6 @@ final class SkinTapFlowTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        if let savedStyle { UserDefaults.standard.set(savedStyle, forKey: "skinLogStyle") }
-        else { UserDefaults.standard.removeObject(forKey: "skinLogStyle") }
         window.rootViewController = savedRoot
     }
 
@@ -114,8 +109,9 @@ final class SkinTapFlowTests: XCTestCase {
             && e.accessibilityHint == "Saves the picked tags to this day"
     }
 
-    func testChipsFlowEnablesTheBottomButtonAndHasNoCardButton() throws {
-                XCTAssertEqual(isEnabled("Add Tags"), false, "bottom button starts disabled")
+    func testMapFlowEnablesTheBottomButtonAndHasNoCardButton() throws {
+        XCTAssertNil(find("Chips"), "the map is the only style")
+        XCTAssertEqual(isEnabled("Add Tags"), false, "bottom button starts disabled")
         XCTAssertEqual(addButtonCount(), 1, "no card Add button; " + "only the sheet's own Add button")
 
         try tap("Forehead")
@@ -157,8 +153,7 @@ final class SkinTapFlowTests: XCTestCase {
         XCTAssertEqual(addButtonCount(), 1, "no card Add button; " + "exactly one Add button on screen")
     }
 
-    func testBodyMapFlow() throws {
-        try tap("Body map")
+    func testOtherAreaFlow() throws {
         let other = try XCTUnwrap(all().first { $0.accessibilityLabel == "Other"
             && $0.accessibilityHint == "An area that is not on the map" })
         XCTAssertTrue(other.accessibilityActivate())
