@@ -94,7 +94,7 @@ enum InfoCopy {
     static let plus = InfoTopic(
         id: "settings.plus", title: "RhythmX Plus",
         paragraphs: [
-            "Plus adds unlimited PDFs, the Blue Moon, Harvest Moon and Eclipse themes, the Week Strip and Quick Log widgets and Apple Calendar sync.",
+            "Plus adds unlimited PDFs, the Blue Moon, Harvest Moon and Eclipse themes, the Week Strip and Quick Log widgets, calendar notes and Apple Calendar sync.",
             "Tracking, insights, all notifications, Apple Health, backup, the phase widget and the Blush theme stay free.",
             "Without Plus, a Day Pass unlocks both PDFs until the start of the next day.",
         ])

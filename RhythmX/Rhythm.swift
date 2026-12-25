@@ -10,6 +10,7 @@ struct AppEntry: App {
     @StateObject var archivedDataStore = ArchivedDataStore()
     @StateObject var appSettings       = AppSettings()
     @StateObject var fertileStore      = FertileStore()
+    @StateObject var noteStore         = NoteStore()
     // Under XCTest the host app stays off the transaction queue, so PurchaseStoreTests own every test purchase.
     @StateObject var purchaseStore     = PurchaseStore(listensForUpdates: !AppEntry.isRunningTests)
     @StateObject var healthSync        = HealthSync()
@@ -72,12 +73,16 @@ struct AppEntry: App {
             .sheet(item: $incomingBackup) { item in
                 RestoreSheet(url: item.url)
                     .environmentObject(myEvents)
+                    .environmentObject(noteStore)
                     .environmentObject(archivedDataStore)
                     .environmentObject(appSettings)
             }
             // The single paywall sheet. Settings sets the same flag, so the two can never collide. A promoted
             // purchase opens it with that plan selected (or the Day Pass card); the next opening is plain again.
-            .sheet(isPresented: $purchaseStore.isPaywallPresented, onDismiss: { promotedPurchase = nil }) {
+            .sheet(isPresented: $purchaseStore.isPaywallPresented, onDismiss: {
+                promotedPurchase = nil
+                noteStore.paywallClosed(isPlus: purchaseStore.isPlus)
+            }) {
                 PaywallView(showsDayPass: promotedPurchase == .dayPass,
                             plan: promotedPurchase == .plus(yearly: false) ? .monthly : .yearly)
                     .environmentObject(purchaseStore)
@@ -172,12 +177,14 @@ struct AppEntry: App {
                     .environmentObject(archivedDataStore)
                     .environmentObject(appSettings)
                     .environmentObject(fertileStore)
+                    .environmentObject(noteStore)
                     .environmentObject(purchaseStore)
                     .environmentObject(healthSync)
                     .environmentObject(calendarSync)
             } else {
                 OnboardingView()
                     .environmentObject(myEvents)
+                    .environmentObject(noteStore)
                     .environmentObject(archivedDataStore)
                     .environmentObject(appSettings)
                     .environmentObject(purchaseStore)

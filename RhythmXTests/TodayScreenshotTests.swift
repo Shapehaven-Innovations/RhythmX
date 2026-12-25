@@ -132,7 +132,7 @@ final class TodayScreenshotTests: XCTestCase {
                 .environment(\.auraPhase, .luteal)
                 .environmentObject(events).environmentObject(ArchivedDataStore()).environmentObject(settings)
                 .environmentObject(FertileStore()).environmentObject(PurchaseStore(listensForUpdates: false))
-                .environmentObject(CalendarSync())
+                .environmentObject(CalendarSync()).environmentObject(NoteStore())
             try snap(calendarView, style: style, name: "calendar--\(suffix)", folder: folder)
         }
         settings.themeID = AppTheme.blush.id
@@ -142,7 +142,7 @@ final class TodayScreenshotTests: XCTestCase {
                  folder: folder, wait: 1.4)
         try snap(OnboardingView().environmentObject(EventStore(preview: true)).environmentObject(settings)
                     .environmentObject(ArchivedDataStore()).environmentObject(PurchaseStore(listensForUpdates: false))
-                    .environmentObject(HealthSync()),
+                    .environmentObject(HealthSync()).environmentObject(NoteStore()),
                  style: .light, name: "onboarding-1--blush-light", folder: folder)
         settings.themeID = AppTheme.eclipse.id
         try snap(SplashView(onFinish: {}).environmentObject(settings), style: .dark, name: "splash--eclipse-dark",

@@ -208,6 +208,7 @@ struct StartTabView: View {
         .environmentObject(ArchivedDataStore())
         .environmentObject(AppSettings())
         .environmentObject(FertileStore())
+        .environmentObject(NoteStore())
         .environmentObject(PurchaseStore(listensForUpdates: false))
         .environmentObject(HealthSync())
 }

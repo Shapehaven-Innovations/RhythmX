@@ -155,6 +155,12 @@ final class LogPeriodScreenshotTests: XCTestCase {
         try snap(cyclesTab(events: late, archive: lateArchive), style: .dark, name: "cycles-tab--eclipse-dark", folder: folder)
         settings.themeID = AppTheme.blush.id
 
+        // Notes live in a throwaway suite.
+        let noteDefaults = try XCTUnwrap(UserDefaults(suiteName: "LogPeriodScreenshotTests"))
+        noteDefaults.removePersistentDomain(forName: "LogPeriodScreenshotTests")
+        defer { noteDefaults.removePersistentDomain(forName: "LogPeriodScreenshotTests") }
+        let notes = NoteStore(defaults: noteDefaults)
+
         // Last month on the Calendar, with a day of a finished cycle open below it.
         func pastMonth() -> some View {
             ScrollView {
@@ -165,6 +171,7 @@ final class LogPeriodScreenshotTests: XCTestCase {
                 .padding(DS.Spacing.md)
             }
             .themedPage()
+            .environmentObject(notes)
             .environmentObject(late)
             .environmentObject(lateArchive)
             .environmentObject(settings)
@@ -179,12 +186,13 @@ final class LogPeriodScreenshotTests: XCTestCase {
             ScrollView {
                 VStack(spacing: DS.Spacing.md) {
                     PhaseCalendarView(selectedDate: .constant(selected), forecast: forecast, month: day(30))
-                    CalendarLegend(showsForecast: true)
+                    CalendarLegend(showsForecast: true, showsNotes: !notes.notes.isEmpty)
                     DayPanelView(date: selected, forecast: forecast)
                 }
                 .padding(DS.Spacing.md)
             }
             .themedPage()
+            .environmentObject(notes)
             .environmentObject(late)
             .environmentObject(lateArchive)
             .environmentObject(settings)
@@ -198,6 +206,35 @@ final class LogPeriodScreenshotTests: XCTestCase {
                  name: "calendar-forecast--largest-text--blush-light", folder: folder)
         settings.themeID = AppTheme.eclipse.id
         try snap(nextMonth(fertileDay), style: .dark, name: "calendar-forecast--eclipse-dark", folder: folder)
+        settings.themeID = AppTheme.blush.id
+
+        // Notes: next month with stickers, a dot and two on one day, then the sheet with and without Plus.
+        let trip = DayNote(on: shiftDay, text: "Beach trip\nPack supplies, just in case", sticker: .wave)
+        notes.save(trip)
+        notes.save(DayNote(on: shiftDay, text: "Call the hotel"))
+        for (offset, sticker) in zip([3, 6, 9, 12, 15], [NoteSticker.full, .crescent, .ring, .waning, .glint]) {
+            let day = try XCTUnwrap(calendar.date(byAdding: .day, value: offset, to: fertileDay))
+            notes.save(DayNote(on: day, text: "Birthday", sticker: sticker))
+        }
+        notes.save(DayNote(on: fertileDay, text: "Dentist"))
+        try snap(nextMonth(shiftDay), style: .light, name: "notes-month--blush-light", folder: folder)
+        try snap(nextMonth(shiftDay), style: .dark, name: "notes-month--blush-dark", folder: folder)
+        func sheet(_ note: DayNote?, isPlus: Bool) -> some View {
+            Entitlement(plusExpiry: isPlus ? Date().addingTimeInterval(86_400) : nil, dayPassExpiry: nil).save(to: noteDefaults)
+            let store = PurchaseStore(defaults: noteDefaults, listensForUpdates: false)
+            return NoteSheet(day: shiftDay, note: note, forecast: forecast)
+                .environmentObject(notes)
+                .environmentObject(settings)
+                .environmentObject(store)
+        }
+        try snap(sheet(trip, isPlus: true), style: .light, name: "note-sheet--blush-light", folder: folder)
+        try snap(sheet(nil, isPlus: true), style: .dark, name: "note-sheet--blush-dark", folder: folder)
+        try snap(sheet(trip, isPlus: false), style: .light, name: "note-sheet--read-only--blush-light", folder: folder)
+        try snap(sheet(trip, isPlus: true).environment(\.dynamicTypeSize, .accessibility5), style: .light,
+                 name: "note-sheet--largest-text--blush-light", folder: folder)
+        settings.themeID = AppTheme.eclipse.id
+        try snap(nextMonth(shiftDay), style: .dark, name: "notes-month--eclipse-dark", folder: folder)
+        try snap(sheet(trip, isPlus: true), style: .dark, name: "note-sheet--eclipse-dark", folder: folder)
         settings.themeID = AppTheme.blush.id
 
         // A fresh install: no cycle yet, nothing to archive.

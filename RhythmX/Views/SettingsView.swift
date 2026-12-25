@@ -68,7 +68,7 @@ struct SettingsView: View {
             }
             Text(purchaseStore.isPlus
                  ? PaywallCopy.alreadyPlus
-                 : "Unlimited PDFs, three extra themes, two extra widgets and Apple Calendar sync.")
+                 : "Unlimited PDFs, three extra themes, two extra widgets, calendar notes and Apple Calendar sync.")
                 .font(DS.Font.caption).foregroundColor(DS.Color.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             if purchaseStore.isPlus {
