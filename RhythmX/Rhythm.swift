@@ -10,6 +10,7 @@ struct AppEntry: App {
     @StateObject var archivedDataStore = ArchivedDataStore()
     @StateObject var appSettings       = AppSettings()
     @StateObject var fertileStore      = FertileStore()
+    @StateObject var noteStore         = NoteStore()
     // Under XCTest the host app stays off the transaction queue, so PurchaseStoreTests own every test purchase.
     @StateObject var purchaseStore     = PurchaseStore(listensForUpdates: !AppEntry.isRunningTests)
     @StateObject var healthSync        = HealthSync()
@@ -72,12 +73,16 @@ struct AppEntry: App {
             .sheet(item: $incomingBackup) { item in
                 RestoreSheet(url: item.url)
                     .environmentObject(myEvents)
+                    .environmentObject(noteStore)
                     .environmentObject(archivedDataStore)
                     .environmentObject(appSettings)
             }
             // The single paywall sheet. Settings sets the same flag, so the two can never collide. A promoted
             // purchase opens it with that plan selected (or the Day Pass card); the next opening is plain again.
-            .sheet(isPresented: $purchaseStore.isPaywallPresented, onDismiss: { promotedPurchase = nil }) {
+            .sheet(isPresented: $purchaseStore.isPaywallPresented, onDismiss: {
+                promotedPurchase = nil
+                noteStore.paywallClosed(isPlus: purchaseStore.isPlus)
+            }) {
                 PaywallView(showsDayPass: promotedPurchase == .dayPass,
                             plan: promotedPurchase == .plus(yearly: false) ? .monthly : .yearly)
                     .environmentObject(purchaseStore)
@@ -108,12 +113,16 @@ struct AppEntry: App {
                     }
                 }
             }
+            // Menopause mode has no forecast, so Apple Calendar follows the mode.
+            .onChange(of: appSettings.trackingMode) { _, _ in
+                if !AppEntry.isRunningTests { Task { await reconcileCalendar() } }
+            }
             // Products, unfinished purchases and the Plus cache for the widgets, once per launch.
             .task {
                 guard !AppEntry.isRunningTests else { return }
                 healthSync.bind(eventStore: myEvents, archivedDataStore: archivedDataStore, settings: appSettings)
                 calendarSync.bind(eventStore: myEvents, archivedDataStore: archivedDataStore, fertileStore: fertileStore,
-                                  settings: appSettings, purchaseStore: purchaseStore)
+                                  noteStore: noteStore, settings: appSettings, purchaseStore: purchaseStore)
                 await purchaseStore.load()
                 // Launch, after StoreKit has answered (`load` ends with `refreshEntitlements`): sync, or on a
                 // confirmed lapse past grace remove the app's events once and turn the switch off.
@@ -135,7 +144,8 @@ struct AppEntry: App {
                                      overrides: fertileStore.overrides, settings: appSettings,
                                      isPlus: purchaseStore.isPlus,
                                      verified: purchaseStore.entitlementVerifiedThisSession,
-                                     withinGrace: purchaseStore.isWithinPlusGrace)
+                                     withinGrace: purchaseStore.isWithinPlusGrace,
+                                     plan: CalendarSyncPlan(notes: noteStore, events: myEvents, settings: appSettings))
     }
 
     /// Takes the pending promoted purchase once the main UI is showing and opens the paywall for it. A product
@@ -172,12 +182,14 @@ struct AppEntry: App {
                     .environmentObject(archivedDataStore)
                     .environmentObject(appSettings)
                     .environmentObject(fertileStore)
+                    .environmentObject(noteStore)
                     .environmentObject(purchaseStore)
                     .environmentObject(healthSync)
                     .environmentObject(calendarSync)
             } else {
                 OnboardingView()
                     .environmentObject(myEvents)
+                    .environmentObject(noteStore)
                     .environmentObject(archivedDataStore)
                     .environmentObject(appSettings)
                     .environmentObject(purchaseStore)

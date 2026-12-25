@@ -17,9 +17,10 @@ final class CalendarSyncDiffTests: XCTestCase {
 
     private func items(_ events: [Event], blocks: [ArchivedDataBlock] = [], options: SyncOptions? = nil,
                        discreet: Bool = false, symbols: DiscreetSymbols = .default, today: Int = 10,
-                       overrides: FertileOverrides = FertileOverrides()) -> [SyncItem] {
+                       overrides: FertileOverrides = FertileOverrides(),
+                       plan: CalendarSyncPlan = CalendarSyncPlan()) -> [SyncItem] {
         CalendarSyncPlanner.items(events: events, archivedBlocks: blocks, options: options ?? all, discreet: discreet,
-                                  symbols: symbols, today: day(today), overrides: overrides, calendar: calendar)
+                                  symbols: symbols, today: day(today), overrides: overrides, plan: plan, calendar: calendar)
     }
 
     // MARK: - Options
@@ -37,7 +38,8 @@ final class CalendarSyncDiffTests: XCTestCase {
                        "period days merge into one all-day run")
 
         only = none; only.fertileWindow = true
-        XCTAssertEqual(items(cycle, options: only).map(\.key), ["fertile-\(key(9))-\(key(16))"])
+        XCTAssertEqual(items(cycle, options: only).map(\.key), [9, 37, 65, 93].map { "fertile-\(key($0))-\(key($0 + 7))" },
+                       "the running window, then one for each forecast cycle")
 
         only = none; only.phaseStarts = true
         XCTAssertEqual(items(cycle, options: only).map(\.key),
@@ -64,7 +66,7 @@ final class CalendarSyncDiffTests: XCTestCase {
         var only = none
         only.fertileWindow = true
         let overrides = FertileOverrides(added: [key(8)], removed: [key(16)])
-        XCTAssertEqual(items(cycle, options: only, overrides: overrides).map(\.key), ["fertile-\(key(8))-\(key(15))"])
+        XCTAssertEqual(items(cycle, options: only, overrides: overrides).first?.key, "fertile-\(key(8))-\(key(15))")
     }
 
     // MARK: - Titles
@@ -77,8 +79,8 @@ final class CalendarSyncDiffTests: XCTestCase {
 
         let discreet = items(cycle, discreet: true)
         XCTAssertEqual(discreet.map(\.key), plain.map(\.key), "the same items, only the titles change")
-        XCTAssertEqual(Set(discreet.map(\.title)), Set(CalendarSyncTitles.discreet.values))
-        XCTAssertEqual(Set(CalendarSyncTitles.discreet.values), ["R", "F", "P"], "the one placeholder table")
+        XCTAssertEqual(Set(discreet.map(\.title)), ["R", "F", "P"])
+        XCTAssertEqual(Set(CalendarSyncTitles.discreet.values), ["R", "F", "P", "N"], "the one placeholder table")
         XCTAssertEqual(discreet.first { $0.key.hasPrefix("period-") }?.title, "R")
         XCTAssertEqual(discreet.first { $0.key.hasPrefix("fertile-") }?.title, "F")
         XCTAssertEqual(discreet.first { $0.key.hasPrefix("phase-") }?.title, "P")
@@ -205,24 +207,26 @@ final class CalendarSyncDiffTests: XCTestCase {
         return ArchivedDataBlock(date: day(start + 27), groupedEvents: grouped, mode: .cycle)
     }
 
+    private func predicted(_ start: Int) -> String { "predicted-\(key(start))-\(key(start + 4))" }
+
     func testPredictedPeriodUsesPredictionService() {
         var only = none
         only.predictedPeriod = true
         let blocks = [archivedCycle(startingAt: -56), archivedCycle(startingAt: -28)]
-        let predicted = CyclePredictionService.predictedStartDate(from: blocks)!
-        XCTAssertEqual(calendar.startOfDay(for: predicted), day(0), "sanity: the service predicts the anchor day")
+        let archived = CyclePredictionService.predictedStartDate(from: blocks)!
+        XCTAssertEqual(calendar.startOfDay(for: archived), day(0), "sanity: the service predicts the anchor day")
 
         // No current cycle: the archive prediction is the item, when it is still ahead.
         let ahead = items([], blocks: blocks, options: only, today: -3)
-        XCTAssertEqual(ahead.map(\.key), ["predicted-\(key(0))"])
+        XCTAssertEqual(ahead.map(\.key), [0, 28, 56].map(predicted))
         XCTAssertEqual(ahead[0].start, day(0))
-        XCTAssertEqual(ahead[0].end, day(0))
+        XCTAssertEqual(ahead[0].end, day(4), "her usual five days; the days it could shift to are not sent")
         XCTAssertTrue(ahead[0].isAllDay)
 
         XCTAssertTrue(items([], blocks: blocks, options: only, today: 3).isEmpty, "a prediction in the past is not synced")
 
         // With a current cycle the estimate follows it (start plus span), as the Calendar tab's dashed day does.
-        XCTAssertEqual(items(cycle, blocks: blocks, options: only, today: 10).map(\.key), ["predicted-\(key(28))"])
+        XCTAssertEqual(items(cycle, blocks: blocks, options: only, today: 10).map(\.key), [28, 56, 84].map(predicted))
         XCTAssertTrue(items([], blocks: [], options: only).isEmpty, "nothing to predict from")
     }
 
@@ -234,5 +238,56 @@ final class CalendarSyncDiffTests: XCTestCase {
         let events = cycle + [Event.lateCarrier(on: day(30), mode: .cycle)]
         let keys = items(events, options: only, today: 30).map(\.key)
         XCTAssertEqual(keys.filter { $0.hasPrefix("phase-luteal") }, ["phase-luteal-\(key(17))"])
+    }
+
+    func testALatePeriodSendsNoForecast() {
+        var only = none
+        only.predictedPeriod = true
+        only.fertileWindow = true
+        XCTAssertEqual(items(cycle, options: only, today: 28).filter { $0.key.hasPrefix("predicted") }.count, 3, "expected today")
+        XCTAssertEqual(items(cycle, options: only, today: 30).map(\.key), ["fertile-\(key(9))-\(key(16))"])
+    }
+
+    func testUnevenCyclesSendOnlyTheNextPeriod() {
+        let lengths = [24, 28, 35]
+        var start = -lengths.reduce(0, +)
+        let blocks = lengths.map { length -> ArchivedDataBlock in
+            let events = CycleGenerator.events(startDate: day(start), cycleLength: length)
+            start += length
+            return ArchivedDataBlock(date: day(start - 1), groupedEvents: Event.EventType.allCases.map { type in
+                .init(eventType: type, events: events.filter { $0.eventType == type })
+            }, mode: .cycle)
+        }
+        let all = items(cycle, blocks: blocks)
+        XCTAssertEqual(all.filter { $0.key.hasPrefix("predicted") }.count, 1)
+        XCTAssertFalse(all.contains { $0.key.hasPrefix("fertile") && $0.start >= day(28) })
+    }
+
+    func testMenopauseModeSendsNoForecast() {
+        let keys = items(cycle, plan: CalendarSyncPlan(mode: .menopause)).map(\.key)
+        XCTAssertFalse(keys.contains { $0.hasPrefix("predicted") })
+        XCTAssertEqual(keys.filter { $0.hasPrefix("fertile") }, ["fertile-\(key(9))-\(key(16))"])
+    }
+
+    // MARK: - Notes
+
+    private func note(_ text: String, on offset: Int, shows: Bool = true) -> DayNote {
+        DayNote(on: day(offset), text: text, showsInAppleCalendar: shows, calendar: calendar)
+    }
+
+    func testNotesAreSentWhateverTheOptions() {
+        let trip = note("Beach trip\nPack supplies", on: 40)
+        let plan = CalendarSyncPlan(notes: [trip, note("Private", on: 41, shows: false)])
+        XCTAssertEqual(items([], options: none, plan: plan),
+                       [SyncItem(key: "note-\(trip.id.uuidString)", title: "Beach trip Pack supplies", start: day(40), end: day(40), isAllDay: true)])
+        XCTAssertEqual(items([], options: none, discreet: true, plan: plan).map(\.title), ["N"])
+        XCTAssertEqual(items([], options: none, discreet: true, symbols: DiscreetSymbols(note: "x"), plan: plan).map(\.title), ["x"])
+    }
+
+    func testOnlyNotesTheLookupReachesAreSent() {
+        let plan = CalendarSyncPlan(notes: [-366, -365, 366, 367].map { note("\($0)", on: 10 + $0) })
+        XCTAssertEqual(items([], options: none, plan: plan).map(\.title), ["-365", "366"])
+        XCTAssertGreaterThan(EventKitCalendarStore.lookbackDays, CalendarSyncPlanner.noteLookbackDays)
+        XCTAssertGreaterThan(EventKitCalendarStore.lookaheadDays, CalendarSyncPlanner.noteLookaheadDays)
     }
 }

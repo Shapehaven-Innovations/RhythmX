@@ -24,6 +24,17 @@ struct CalendarMonthModel {
         )
     }
 
+    /// The same month after she travels. A month keeps the time zone it was made in, and its midnights would read
+    /// as the day before further west.
+    func moved(to calendar: Calendar) -> CalendarMonthModel {
+        CalendarMonthModel(containing: day(monthStart, in: calendar), calendar: calendar)
+    }
+
+    /// The start of the day `date` is on in this month's own time zone, in `calendar`.
+    func day(_ date: Date, in calendar: Calendar) -> Date {
+        calendar.date(from: self.calendar.dateComponents([.year, .month, .day], from: date)) ?? date
+    }
+
     var title: String { monthStart.formatted(.dateTime.month(.wide).year()) }
 
     /// Whole weeks. nil entries are leading and trailing blanks.

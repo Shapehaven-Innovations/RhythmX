@@ -8,6 +8,8 @@ enum PersistenceKeys {
     static let archivedData = "com.example.rhythm(x).archivedData"
     /// `RunningCycleEstimate`.
     static let runningCycleEstimate = "com.example.rhythm(x).runningCycleEstimate"
+    /// `[DayNote]`.
+    static let notes = "com.example.rhythm(x).notes"
     /// Entitlement cache written by `PurchaseStore`, read by the widgets through `Entitlement.load(from:)`.
     static let plusExpiry = "com.example.rhythm(x).plusExpiry"
     static let dayPassExpiry = "com.example.rhythm(x).dayPassExpiry"

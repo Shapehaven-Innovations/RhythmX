@@ -94,7 +94,7 @@ final class OnboardingInsightScreenshotTests: XCTestCase {
             SettingsView()
                 .environmentObject(settings).environmentObject(ArchivedDataStore())
                 .environmentObject(PurchaseStore(listensForUpdates: false)).environmentObject(EventStore(preview: true))
-                .environmentObject(FertileStore()).environmentObject(HealthSync()).environmentObject(CalendarSync())
+                .environmentObject(FertileStore()).environmentObject(HealthSync()).environmentObject(CalendarSync()).environmentObject(NoteStore())
         }
         for mode in TrackingMode.allCases {
             settings.trackingMode = mode

@@ -57,15 +57,12 @@ final class SkinScreenshotTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
         let settings = AppSettings()
-        let savedLogStyle = UserDefaults.standard.object(forKey: "skinLogStyle")
         let saved = (settings.trackingMode, settings.themeID,
                      AppGroup.defaults.object(forKey: PersistenceKeys.plusExpiry) as? Date)
         defer {
             settings.trackingMode = saved.0
             settings.themeID = saved.1
             AppGroup.defaults.set(saved.2, forKey: PersistenceKeys.plusExpiry)
-            if let savedLogStyle { UserDefaults.standard.set(savedLogStyle, forKey: "skinLogStyle") }
-            else { UserDefaults.standard.removeObject(forKey: "skinLogStyle") }
         }
         // Plus themes are drawn only while Plus is active.
         AppGroup.defaults.set(Date().addingTimeInterval(86_400 * 30), forKey: PersistenceKeys.plusExpiry)
@@ -156,13 +153,10 @@ final class SkinScreenshotTests: XCTestCase {
             }.themedPage()
             try snap(env(grid), style: style, name: "skin-grid-\(suffix)", folder: folder)
 
-            for logStyle in ["chips", "map"] {
-                UserDefaults.standard.set(logStyle, forKey: "skinLogStyle")
-                let form = Color.clear.themedPage().sheet(isPresented: .constant(true)) {
-                    env(TagFormView(initialDate: now, initialCategory: .skin))
-                }
-                try snap(env(form), style: style, name: "skin-log-\(logStyle)-\(suffix)", folder: folder, wait: 1.8)
+            let form = Color.clear.themedPage().sheet(isPresented: .constant(true)) {
+                env(TagFormView(initialDate: now, initialCategory: .skin))
             }
+            try snap(env(form), style: style, name: "skin-log-map-\(suffix)", folder: folder, wait: 1.8)
         }
 
         // Accessibility size, Blush light.
@@ -172,7 +166,6 @@ final class SkinScreenshotTests: XCTestCase {
                 .padding(DS.Spacing.md)
         }.themedPage().environment(\.dynamicTypeSize, .accessibility3)
         try snap(env(large), style: .light, name: "skin-grid-ax3", folder: folder)
-        UserDefaults.standard.set("map", forKey: "skinLogStyle")
         let largeForm = Color.clear.themedPage().sheet(isPresented: .constant(true)) {
             env(TagFormView(initialDate: now, initialCategory: .skin)).environment(\.dynamicTypeSize, .accessibility3)
         }

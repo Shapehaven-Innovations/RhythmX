@@ -56,6 +56,7 @@ final class AppSettings: ObservableObject {
     @AppStorage("calendarSyncSymbolPeriod",  store: AppGroup.defaults) var calendarSyncSymbolPeriod: String = ""
     @AppStorage("calendarSyncSymbolFertile", store: AppGroup.defaults) var calendarSyncSymbolFertile: String = ""
     @AppStorage("calendarSyncSymbolPhase",   store: AppGroup.defaults) var calendarSyncSymbolPhase: String = ""
+    @AppStorage("calendarSyncSymbolNote", store: AppGroup.defaults) var calendarSyncSymbolNote: String = ""
 
     // PDF export orientation, remembered separately for the calendar and the report. Plain
     // `PaperSize.Orientation` raw values, so this file still compiles in the widget target; the typed accessor

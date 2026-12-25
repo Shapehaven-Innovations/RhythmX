@@ -53,17 +53,21 @@ final class BackupViewModelTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeModel(safetyDirectory chosen: URL?? = nil) -> BackupViewModel {
+    private func makeModel(safetyDirectory chosen: URL?? = nil, isAuthorized: @escaping () async -> Bool = { false },
+                           requestAccess: @escaping () async -> Bool = { true }) -> BackupViewModel {
         BackupViewModel(
             events: events,
             archived: archived,
             settings: settings,
+            notes: NoteStore(defaults: defaults),
             defaults: defaults,
             exportDirectory: exportDirectory,
             safetyDirectory: chosen ?? safetyDirectory,
             appVersion: "2.0-test",
             iterations: 1_000,
-            now: { [unowned self] in self.clock }
+            now: { [unowned self] in self.clock },
+            isAuthorized: isAuthorized,
+            requestAccess: requestAccess
         )
     }
 
@@ -406,5 +410,56 @@ final class BackupViewModelTests: XCTestCase {
         XCTAssertNil(model.preview)
         XCTAssertEqual(try model.restore(.replace), RestoreResult(eventsAdded: 0, blocksAdded: 0))
         XCTAssertEqual(events.events.map(\.id), ["phone"])
+    }
+
+    // MARK: - Notes
+
+    func testThePreRestoreCopyHoldsTheNotes() async throws {
+        let file = try await makeModel().createBackup(passphrase: nil)
+        NoteStore(defaults: defaults).save(DayNote(on: base, text: "Beach trip"))
+        let model = makeModel()
+        _ = try model.loadFile(file)
+        _ = try await model.unlock(passphrase: nil)
+        XCTAssertEqual(try model.restore(.replace).notesAdded, 0)
+        XCTAssertTrue(NoteStore(defaults: defaults).notes.isEmpty, "the file had none")
+        await model.refreshSavedCopies()
+        XCTAssertEqual(model.savedCopies.first?.preview?.noteCount, 1)
+    }
+
+    func testDoneMessageCountsNotes() {
+        func message(_ mode: RestoreMode, _ result: RestoreResult) -> String {
+            BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: false)
+        }
+        XCTAssertEqual(message(.merge, RestoreResult(eventsAdded: 0, blocksAdded: 0, notesAdded: 2)), "Added 2 notes.")
+        XCTAssertEqual(message(.merge, RestoreResult(eventsAdded: 3, blocksAdded: 1, notesAdded: 1)), "Added 3 entries, 1 cycle and 1 note.")
+        XCTAssertEqual(message(.merge, RestoreResult(eventsAdded: 3, blocksAdded: 1)), "Added 3 entries and 1 cycle.")
+        XCTAssertTrue(message(.replace, RestoreResult(eventsAdded: 3, blocksAdded: 1, notesAdded: 2))
+            .hasPrefix("Your data now matches the file: 3 entries, 1 cycle and 2 notes."))
+    }
+
+    func testRestoredRemindersAskForNotifications() async {
+        var asked = 0
+        let refuses: () async -> Bool = { asked += 1; return false }
+        let ahead = base.addingTimeInterval(10 * 86_400)
+        NoteStore(defaults: defaults).save(DayNote(on: ahead, text: "No reminder"))
+        var blocked = await makeModel(requestAccess: refuses).noteRemindersAreBlocked()
+        XCTAssertFalse(blocked)
+        XCTAssertEqual(asked, 0, "nothing to deliver, nothing to ask")
+        NoteStore(defaults: defaults).save(DayNote(on: ahead, text: "Beach trip", remindsDayBefore: true))
+        blocked = await makeModel(requestAccess: refuses).noteRemindersAreBlocked()
+        XCTAssertTrue(blocked)
+        XCTAssertEqual(asked, 1)
+    }
+
+    /// A new phone: allowing notifications for the restored reminders also keeps Daily insights on.
+    func testAllowingRemindersKeepsDailyInsightsOn() async {
+        var allowed = false
+        settings.dailyInsightsOn = true
+        NoteStore(defaults: defaults).save(DayNote(on: base.addingTimeInterval(10 * 86_400), text: "Trip", remindsDayBefore: true))
+        let model = makeModel(isAuthorized: { allowed }, requestAccess: { allowed = true; return true })
+        let result = await model.checkNotificationsAfterRestore()
+        XCTAssertFalse(result.insightsOff)
+        XCTAssertFalse(result.remindersOff)
+        XCTAssertTrue(settings.dailyInsightsOn)
     }
 }

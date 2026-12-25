@@ -20,7 +20,8 @@ enum PaywallCopy {
         "Unlimited calendar and report PDFs",
         "Blue Moon, Harvest Moon, Eclipse themes",
         "Week Strip and Quick Log widgets",
-        "Sync to Apple Calendar"
+        "Sync to Apple Calendar",
+        "Notes, stickers and reminders on your calendar"
     ]
 
     // MARK: Trial length from the introductory offer

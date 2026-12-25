@@ -56,6 +56,7 @@ final class BackupViewModel: ObservableObject {
     private let events: EventStore
     private let archived: ArchivedDataStore
     private let settings: AppSettings
+    private let notes: NoteStore
     private let defaults: UserDefaults
     private let exportDirectory: URL
     private let safetyDirectory: URL?
@@ -64,22 +65,31 @@ final class BackupViewModel: ObservableObject {
     private let now: () -> Date
     /// Whether iOS allows RhythmX notifications; tests pass a fake.
     private let isAuthorized: () async -> Bool
+    /// Asks iOS when it has not been asked yet; tests pass a fake.
+    private let requestAccess: () async -> Bool
 
     init(
         events: EventStore,
         archived: ArchivedDataStore,
         settings: AppSettings,
+        notes: NoteStore,
         defaults: UserDefaults = .standard,
         exportDirectory: URL = BackupViewModel.defaultExportDirectory,
         safetyDirectory: URL? = SafetyCopies.defaultDirectory,
         appVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown",
         iterations: Int = BackupCrypto.defaultIterations,
         now: @escaping () -> Date = Date.init,
-        isAuthorized: @escaping () async -> Bool = { await UNUserNotificationCenter.current().isAuthorizedForInsights() }
+        isAuthorized: @escaping () async -> Bool = { await UNUserNotificationCenter.current().isAuthorizedForInsights() },
+        requestAccess: @escaping () async -> Bool = {
+            await withCheckedContinuation { done in
+                NotificationScheduler.requestPermissionIfNeeded { done.resume(returning: $0) }
+            }
+        }
     ) {
         self.events = events
         self.archived = archived
         self.settings = settings
+        self.notes = notes
         self.defaults = defaults
         self.exportDirectory = exportDirectory
         self.safetyDirectory = safetyDirectory
@@ -87,6 +97,7 @@ final class BackupViewModel: ObservableObject {
         self.iterations = iterations
         self.now = now
         self.isAuthorized = isAuthorized
+        self.requestAccess = requestAccess
         self.lastBackupDate = defaults.object(forKey: Self.lastBackupDateKey) as? Date
     }
 
@@ -100,7 +111,7 @@ final class BackupViewModel: ObservableObject {
         defer { isWorking = false }
 
         let date = now()
-        let payload = BackupService.makePayload(events: events, archived: archived, settings: settings)
+        let payload = BackupService.makePayload(events: events, archived: archived, settings: settings, notes: notes)
         let appVersion = appVersion
         let iterations = iterations
         let data = try await Task.detached(priority: .userInitiated) {
@@ -200,7 +211,7 @@ final class BackupViewModel: ObservableObject {
             try writePreRestoreCopy()
         }
         // Store saves reload widgets (AppGroup.reloadWidgets) on their own.
-        let result = BackupService.restore(payload, mode: mode, events: events, archived: archived, settings: settings)
+        let result = BackupService.restore(payload, mode: mode, events: events, archived: archived, settings: settings, notes: notes)
         events.reloadCalendarIcons()
         rescheduleNotifications()
         return result
@@ -208,7 +219,7 @@ final class BackupViewModel: ObservableObject {
 
     private func writePreRestoreCopy() throws {
         let date = now()
-        let current = BackupService.makePayload(events: events, archived: archived, settings: settings)
+        let current = BackupService.makePayload(events: events, archived: archived, settings: settings, notes: notes)
         do {
             // Unencrypted, so no key derivation runs on the main actor here.
             let data = try BackupFile.make(current, appVersion: appVersion, passphrase: nil, now: date)
@@ -262,6 +273,22 @@ final class BackupViewModel: ObservableObject {
         return turnedOff
     }
 
+    /// After a restore: true when notes brought reminders that iOS will not deliver. Asks only when there are some.
+    func noteRemindersAreBlocked() async -> Bool {
+        guard !NotificationScheduler.noteRequests(notes: notes.notes, now: now()).isEmpty else { return false }
+        guard await requestAccess() else { return true }
+        NotificationScheduler.scheduleNoteReminders(notes: notes.notes)
+        return false
+    }
+
+    /// Both checks after a restore. The reminders go first: they may ask iOS, and a yes keeps Daily insights on.
+    func checkNotificationsAfterRestore() async -> (insightsOff: Bool, remindersOff: Bool) {
+        let remindersOff = await noteRemindersAreBlocked()
+        return (await confirmNotificationAccess(), remindersOff)
+    }
+
+    static let noteRemindersOffNote = "Your notes have reminders, but notifications are off for RhythmX. You can allow them in iPhone Settings."
+
     /// A Merge never touches settings, so on a first run nobody has picked the mode yet: the restore screen asks
     /// before onboarding ends. Replace brings the mode from the file, and with nothing added onboarding goes on.
     static func asksForMode(after mode: RestoreMode, result: RestoreResult, onboardingFinished: Bool) -> Bool {
@@ -275,19 +302,24 @@ final class BackupViewModel: ObservableObject {
         func countText(_ count: Int, _ singular: String, _ plural: String) -> String {
             "\(count) \(count == 1 ? singular : plural)"
         }
+        let entries = countText(result.eventsAdded, "entry", "entries"), cycles = countText(result.blocksAdded, "cycle", "cycles")
+        let added = result.notesAdded == 0 ? "\(entries) and \(cycles)"
+            : "\(entries), \(cycles) and \(countText(result.notesAdded, "note", "notes"))"
         var text: String
         switch mode {
         case .merge:
-            if result.eventsAdded == 0 && result.blocksAdded == 0 && result.eventsUpdated == 0 {
+            if result.eventsAdded == 0 && result.blocksAdded == 0 && result.eventsUpdated == 0 && result.notesAdded == 0 {
                 text = "Everything in this file was already on this phone. Nothing was added."
+            } else if result.eventsAdded == 0 && result.blocksAdded == 0 && result.eventsUpdated == 0 {
+                text = "Added \(countText(result.notesAdded, "note", "notes"))."
             } else {
-                text = "Added \(countText(result.eventsAdded, "entry", "entries")) and \(countText(result.blocksAdded, "cycle", "cycles"))."
+                text = "Added \(added)."
                 if result.eventsUpdated > 0 {
                     text += " Tags from the file were added to \(countText(result.eventsUpdated, "entry", "entries")) already on this phone."
                 }
             }
         case .replace:
-            text = "Your data now matches the file: \(countText(result.eventsAdded, "entry", "entries")) and \(countText(result.blocksAdded, "cycle", "cycles")). Changed your mind? Open Backup to go back to the copy saved before this restore."
+            text = "Your data now matches the file: \(added). Changed your mind? Open Backup to go back to the copy saved before this restore."
         }
         if dailyInsightsTurnedOff { text += " " + BackupService.dailyInsightsOffNote }
         return text
@@ -326,9 +358,10 @@ struct BackupView: View {
     @EnvironmentObject var myEvents: EventStore
     @EnvironmentObject var archivedDataStore: ArchivedDataStore
     @EnvironmentObject var appSettings: AppSettings
+    @EnvironmentObject var noteStore: NoteStore
 
     var body: some View {
-        BackupScreen(events: myEvents, archived: archivedDataStore, settings: appSettings)
+        BackupScreen(events: myEvents, archived: archivedDataStore, settings: appSettings, notes: noteStore)
     }
 }
 
@@ -347,8 +380,8 @@ private struct BackupScreen: View {
     @State private var incoming: IncomingBackup?
     @State private var pendingDelete: SafetyCopy?
 
-    init(events: EventStore, archived: ArchivedDataStore, settings: AppSettings) {
-        _model = StateObject(wrappedValue: BackupViewModel(events: events, archived: archived, settings: settings))
+    init(events: EventStore, archived: ArchivedDataStore, settings: AppSettings, notes: NoteStore) {
+        _model = StateObject(wrappedValue: BackupViewModel(events: events, archived: archived, settings: settings, notes: notes))
     }
 
     var body: some View {
@@ -399,7 +432,7 @@ private struct BackupScreen: View {
     private var backupCard: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Text("Back up now").font(DS.Font.sectionHeader).foregroundColor(DS.Color.primaryText)
-            Text("Creates one RhythmX file with your cycles, entries, tags and settings. Save it to Files or iCloud Drive.")
+            Text("Creates one RhythmX file with your cycles, entries, tags, notes and settings. Save it to Files or iCloud Drive.")
                 .font(DS.Font.caption).foregroundColor(DS.Color.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -552,7 +585,8 @@ private struct BackupScreen: View {
         guard let preview else { return "This copy can't be read." }
         let cycles = "\(preview.cycleCount) \(preview.cycleCount == 1 ? "cycle" : "cycles")"
         let entries = "\(preview.eventCount) \(preview.eventCount == 1 ? "entry" : "entries")"
-        return "\(cycles), \(entries)"
+        guard preview.noteCount > 0 else { return "\(cycles), \(entries)" }
+        return "\(cycles), \(entries), \(preview.noteCount) \(preview.noteCount == 1 ? "note" : "notes")"
     }
 
     // MARK: Status
@@ -583,9 +617,10 @@ struct RestoreSheet: View {
     @EnvironmentObject var myEvents: EventStore
     @EnvironmentObject var archivedDataStore: ArchivedDataStore
     @EnvironmentObject var appSettings: AppSettings
+    @EnvironmentObject var noteStore: NoteStore
 
     var body: some View {
-        RestoreSheetContent(url: url, events: myEvents, archived: archivedDataStore, settings: appSettings)
+        RestoreSheetContent(url: url, events: myEvents, archived: archivedDataStore, settings: appSettings, notes: noteStore)
     }
 }
 
@@ -593,9 +628,9 @@ private struct RestoreSheetContent: View {
     let url: URL
     @StateObject private var model: BackupViewModel
 
-    init(url: URL, events: EventStore, archived: ArchivedDataStore, settings: AppSettings) {
+    init(url: URL, events: EventStore, archived: ArchivedDataStore, settings: AppSettings, notes: NoteStore) {
         self.url = url
-        _model = StateObject(wrappedValue: BackupViewModel(events: events, archived: archived, settings: settings))
+        _model = StateObject(wrappedValue: BackupViewModel(events: events, archived: archived, settings: settings, notes: notes))
     }
 
     var body: some View {
@@ -759,6 +794,7 @@ struct RestoreView: View {
             if let preview = model.preview {
                 infoRow("Cycles", "\(preview.cycleCount)")
                 infoRow("Entries", "\(preview.eventCount)")
+                if preview.noteCount > 0 { infoRow("Notes", "\(preview.noteCount)") }
                 infoRow("Dates", dateRange(preview))
             }
             if let header = model.header {
@@ -872,9 +908,10 @@ struct RestoreView: View {
         stage = .done(BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: false))
         Task {
             // A restored Daily insights switch that iOS cannot fire goes back off, and the message says so.
-            if await model.confirmNotificationAccess() {
-                stage = .done(BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: true))
-            }
+            let (insightsOff, remindersOff) = await model.checkNotificationsAfterRestore()
+            guard insightsOff || remindersOff else { return }
+            let message = BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: insightsOff)
+            stage = .done(remindersOff ? "\(message) \(BackupViewModel.noteRemindersOffNote)" : message)
         }
     }
 }
@@ -886,4 +923,5 @@ struct RestoreView: View {
     .environmentObject(EventStore(preview: true))
     .environmentObject(ArchivedDataStore())
     .environmentObject(AppSettings())
+    .environmentObject(NoteStore())
 }

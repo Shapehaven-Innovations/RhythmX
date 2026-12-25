@@ -5,9 +5,13 @@ import SwiftUI
 struct DayPanelView: View {
     let date: Date
     let forecast: CycleForecast?
+    /// Opens a note, or a new one when nil.
+    var openNote: (DayNote?) -> Void = { _ in }
     @EnvironmentObject var eventStore: EventStore
     @EnvironmentObject var archivedDataStore: ArchivedDataStore
     @EnvironmentObject var fertileStore: FertileStore
+    @EnvironmentObject var noteStore: NoteStore
+    @EnvironmentObject var appSettings: AppSettings
     @State private var showTagForm = false
 
     private var dayEvents: [Event] {
@@ -82,8 +86,63 @@ struct DayPanelView: View {
                     .font(DS.Font.caption)
                     .foregroundColor(DS.Color.secondaryText)
             }
+            notesSection
         }
         .cardStyle()
         .sheet(isPresented: $showTagForm) { TagFormView(initialDate: date) }
+    }
+
+    // MARK: - Notes
+
+    @ViewBuilder
+    private var notesSection: some View {
+        let canAdd = DayNote.canAdd(on: date, today: Date())
+        ForEach(noteStore.notes(on: date)) { note in
+            Button { openNote(note) } label: { noteRow(note) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the note")
+        }
+        if canAdd {
+            if noteStore.notes.isEmpty {
+                row(title: appSettings.trackingMode == .menopause ? "Plan ahead" : "Plan around your period",
+                    detail: "Add a note, a sticker and a reminder") { NoteStickerView(sticker: .glint, size: 24) }
+                    .accessibilityElement(children: .combine)
+            }
+            PrimaryButton(title: "Add note") { openNote(nil) }
+        }
+    }
+
+    private func noteRow(_ note: DayNote) -> some View {
+        let lines = note.text.split(separator: "\n", maxSplits: 1).map(String.init)
+        return HStack {
+            row(title: lines.first ?? "", detail: lines.count > 1 ? lines[1] : nil) {
+                if let sticker = note.sticker {
+                    NoteStickerView(sticker: sticker, size: 24)
+                } else {
+                    Circle().fill(DS.Color.accent).frame(width: 6, height: 6)
+                }
+            }
+            Image(systemName: "chevron.right")
+                .font(DS.Font.caption.weight(.semibold))
+                .foregroundColor(DS.Color.secondaryText)
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func row(title: String, detail: String?, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: DS.Spacing.sm) {
+            icon()
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(DS.Color.accent.opacity(0.08)))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(DS.Font.label.weight(.semibold)).foregroundColor(DS.Color.primaryText).lineLimit(2)
+                if let detail {
+                    Text(detail).font(DS.Font.caption).foregroundColor(DS.Color.secondaryText).lineLimit(3)
+                }
+            }
+            Spacer(minLength: 0)
+        }
     }
 }

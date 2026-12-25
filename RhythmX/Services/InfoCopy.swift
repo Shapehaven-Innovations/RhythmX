@@ -80,13 +80,14 @@ enum InfoCopy {
             "One way, into a calendar named RhythmX kept On My iPhone, so it stays on this device. Turning this off removes every event RhythmX added.",
             "If your calendars are stored only in iCloud and this iPhone has no On My iPhone calendars, the RhythmX calendar is made in iCloud and syncs through your iCloud account. The Calendar card says so when that happens.",
             "RhythmX asks for full calendar access because Apple Calendar only lets an app create its own calendar and update or remove its events at that level. RhythmX reads and writes only the RhythmX calendar.",
-            "Discreet titles use short symbols, for a calendar you share with someone else.",
+            "Your next three expected periods, their estimated fertile windows and your notes are included. Changes you make in Apple Calendar do not come back to RhythmX.",
+            "Discreet titles use short symbols and hide what your notes say, for a calendar you share with someone else.",
         ])
 
     static let backup = InfoTopic(
         id: "settings.backup", title: "Backup and restore",
         paragraphs: [
-            "A backup is one RhythmX file with your cycles, entries, tags and settings. You can protect it with a passphrase.",
+            "A backup is one RhythmX file with your cycles, entries, tags, notes and settings. You can protect it with a passphrase.",
             "You choose where it goes, for example Files or iCloud Drive. RhythmX never uploads it.",
             "Restore opens a RhythmX file from Files, AirDrop or Mail. Before a Replace restore, a copy of your current data is kept on this phone for 30 days.",
         ])
@@ -94,7 +95,7 @@ enum InfoCopy {
     static let plus = InfoTopic(
         id: "settings.plus", title: "RhythmX Plus",
         paragraphs: [
-            "Plus adds unlimited PDFs, the Blue Moon, Harvest Moon and Eclipse themes, the Week Strip and Quick Log widgets and Apple Calendar sync.",
+            "Plus adds unlimited PDFs, the Blue Moon, Harvest Moon and Eclipse themes, the Week Strip and Quick Log widgets, calendar notes and Apple Calendar sync.",
             "Tracking, insights, all notifications, Apple Health, backup, the phase widget and the Blush theme stay free.",
             "Without Plus, a Day Pass unlocks both PDFs until the start of the next day.",
         ])

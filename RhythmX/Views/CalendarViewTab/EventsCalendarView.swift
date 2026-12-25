@@ -8,7 +8,9 @@ struct EventsCalendarView: View {
     @EnvironmentObject var appSettings: AppSettings
     @EnvironmentObject var purchaseStore: PurchaseStore
     @EnvironmentObject var calendarSync: CalendarSync
+    @EnvironmentObject var noteStore: NoteStore
     @State private var dateSelected: Date?
+    @State private var noteRequest: NoteRequest?
     @State private var showNotificationPrompt = false
     @State private var showExport = false
 
@@ -54,6 +56,24 @@ struct EventsCalendarView: View {
         .accessibilityHint("Your cycle appears in the RhythmX calendar. Change this in Settings.")
     }
 
+    /// Opens a note, or a new one on `day`. Adding needs Plus: without it the paywall opens first.
+    private func openNote(_ note: DayNote?, on day: Date) {
+        if note == nil, !purchaseStore.isPlus {
+            noteStore.pendingDay = day
+            purchaseStore.isPaywallPresented = true
+        } else {
+            noteRequest = NoteRequest(day: day, note: note)
+        }
+    }
+
+    /// After the paywall closed with Plus on. The purchase may have rebuilt this tab, so the day is selected again.
+    private func openNoteAfterPurchase() {
+        guard let day = noteStore.dayToOpen else { return }
+        noteStore.dayToOpen = nil
+        dateSelected = day
+        noteRequest = NoteRequest(day: day)
+    }
+
     var body: some View {
         let forecast = forecast
         NavigationStack {
@@ -64,9 +84,9 @@ struct EventsCalendarView: View {
                     }
                     TodayCard(stats: stats)
                     PhaseCalendarView(selectedDate: $dateSelected, forecast: forecast)
-                    CalendarLegend(showsForecast: forecast != nil)
+                    CalendarLegend(showsForecast: forecast != nil, showsNotes: !noteStore.notes.isEmpty)
                     if let selected = dateSelected {
-                        DayPanelView(date: selected, forecast: forecast)
+                        DayPanelView(date: selected, forecast: forecast) { openNote($0, on: selected) }
                     }
                     // The only other 2.0 change on this tab: a chip while Apple Calendar sync (Plus) is on and
                     // working. Without calendar access the chip is hidden and the Settings card explains why.
@@ -91,6 +111,11 @@ struct EventsCalendarView: View {
             .sheet(isPresented: $showExport) {
                 ExportView(kind: .calendar)
             }
+            .sheet(item: $noteRequest) { request in
+                NoteSheet(day: request.day, note: request.note, forecast: forecast)
+            }
+            .onAppear(perform: openNoteAfterPurchase)
+            .onChange(of: noteStore.dayToOpen) { _, _ in openNoteAfterPurchase() }
             .alert("Cycle Reminders", isPresented: $showNotificationPrompt) {
                 Button("Enable") {
                     NotificationScheduler.requestPermissionIfNeeded { granted in
@@ -115,6 +140,7 @@ struct EventsCalendarView: View {
 
 struct CalendarLegend: View {
     let showsForecast: Bool
+    var showsNotes = false
     @EnvironmentObject var appSettings: AppSettings
 
     var body: some View {
@@ -139,6 +165,9 @@ struct CalendarLegend: View {
                 }
                 item("Fertile, likely") { ForecastFertileBar(color: appSettings.phaseColor(for: .ovulation)) }
             }
+            if showsNotes {
+                item("Your note") { NoteStickerView(sticker: .glint, size: 13) }
+            }
         }
     }
 
@@ -158,6 +187,7 @@ struct CalendarLegend: View {
         .environmentObject(ArchivedDataStore())
         .environmentObject(AppSettings())
         .environmentObject(FertileStore())
+        .environmentObject(NoteStore())
         .environmentObject(PurchaseStore(listensForUpdates: false))
         .environmentObject(CalendarSync())
 }

@@ -46,7 +46,7 @@ struct SyncItem: Hashable {
 /// predicted period uses the period symbol.
 struct DiscreetSymbols: Equatable {
     /// The one place the default symbols are defined.
-    private static let fallback = (period: "R", fertileWindow: "F", phaseStart: "P")
+    private static let fallback = (period: "R", fertileWindow: "F", phaseStart: "P", note: "N")
     static let maxLength = 2
 
     static let `default` = DiscreetSymbols()
@@ -54,17 +54,20 @@ struct DiscreetSymbols: Equatable {
     let period: String
     let fertileWindow: String
     let phaseStart: String
+    let note: String
 
-    init(period: String = "", fertileWindow: String = "", phaseStart: String = "") {
+    init(period: String = "", fertileWindow: String = "", phaseStart: String = "", note: String = "") {
         self.period = Self.sanitize(period, fallback: Self.fallback.period)
         self.fertileWindow = Self.sanitize(fertileWindow, fallback: Self.fallback.fertileWindow)
         self.phaseStart = Self.sanitize(phaseStart, fallback: Self.fallback.phaseStart)
+        self.note = Self.sanitize(note, fallback: Self.fallback.note)
     }
 
     /// The defaults, for placeholders in Settings.
     static var defaultPeriod: String { fallback.period }
     static var defaultFertileWindow: String { fallback.fertileWindow }
     static var defaultPhaseStart: String { fallback.phaseStart }
+    static var defaultNote: String { fallback.note }
 
     static func sanitize(_ raw: String, fallback: String) -> String {
         let cleaned = clean(raw)
@@ -86,13 +89,14 @@ struct DiscreetSymbols: Equatable {
 
 /// The only place event titles are defined.
 enum CalendarSyncTitles {
-    enum Kind: CaseIterable { case period, predictedPeriod, fertileWindow, phaseStart }
+    enum Kind: CaseIterable { case period, predictedPeriod, fertileWindow, phaseStart, note }
 
     static let plain: [Kind: String] = [
         .period: "Period",
         .predictedPeriod: "Predicted period",
         .fertileWindow: "Fertile window",
         .phaseStart: "%@ phase starts",
+        .note: "Note",
     ]
 
     /// The discreet table for a set of symbols, for calendars shared with others.
@@ -102,6 +106,7 @@ enum CalendarSyncTitles {
             .predictedPeriod: symbols.period,
             .fertileWindow: symbols.fertileWindow,
             .phaseStart: symbols.phaseStart,
+            .note: symbols.note,
         ]
     }
 
@@ -117,16 +122,48 @@ enum CalendarSyncTitles {
     }
 }
 
+/// What the sync needs besides the cycle data. Asked for by every sync call, never defaulted there: one that
+/// left the notes out would delete them from her calendar.
+struct CalendarSyncPlan {
+    var notes: [DayNote] = []
+    /// `EventStore.chosenLength`.
+    var chosenLength: Int?
+    /// Menopause mode has no forecast.
+    var mode: TrackingMode = .cycle
+}
+
+extension CalendarSyncPlan {
+    @MainActor
+    init(notes: NoteStore, events: EventStore, settings: AppSettings) {
+        self.init(notes: notes.notes, chosenLength: events.chosenLength, mode: settings.trackingMode)
+    }
+}
+
 enum CalendarSyncPlanner {
+    /// Notes from this many days back are synced; older ones stay in RhythmX only. Both limits lie inside the
+    /// days `EventKitCalendarStore` looks up, so nothing is added twice.
+    static let noteLookbackDays = 365
+    static let noteLookaheadDays = 366
+
+    static func reachesNotes(on day: Date, today: Date, calendar: Calendar = .current) -> Bool {
+        let offset = calendar.dateComponents([.day], from: calendar.startOfDay(for: today), to: calendar.startOfDay(for: day)).day
+        return offset.map { (-noteLookbackDays...noteLookaheadDays).contains($0) } ?? false
+    }
+
     /// The events the app should have in its calendar for this data. Menopause events and archives never take
-    /// part. Period days and fertile days are merged into one all-day run each; phase starts and the predicted
-    /// period are single all-day items. A predicted day already in the past is left out.
-    static func items(events: [Event], archivedBlocks: [ArchivedDataBlock], options: SyncOptions, discreet: Bool,
+    /// part. Period days, the forecast's period days and fertile days are merged into one all-day run each; phase
+    /// starts are single all-day items. A forecast period whose start has passed is left out, and so are the days
+    /// a period could shift to. Notes are sent whatever the options say; each has its own switch.
+    static func items(events: [Event], archivedBlocks: [ArchivedDataBlock], options: SyncOptions, discreet: Bool, // swiftlint:disable:this function_parameter_count
                       symbols: DiscreetSymbols = .default, today: Date, overrides: FertileOverrides = FertileOverrides(),
+                      plan: CalendarSyncPlan,
                       calendar: Calendar = .current) -> [SyncItem] {
         let cycleEvents = events.filter { $0.effectiveMode != .menopause }
         let cycleBlocks = archivedBlocks.filter { $0.effectiveMode != .menopause }
         let today = calendar.startOfDay(for: today)
+        let forecast = plan.mode == .menopause ? nil
+            : CycleForecast.make(events: cycleEvents, archivedBlocks: cycleBlocks, today: today, calendar: calendar,
+                                 chosenLength: plan.chosenLength)
         var result: [SyncItem] = []
 
         func key(_ date: Date) -> String { FertileWindow.dayKey(date, calendar: calendar) }
@@ -141,8 +178,16 @@ enum CalendarSyncPlanner {
         }
 
         if options.fertileWindow {
-            let days = Set(FertileWindow.days(events: cycleEvents, overrides: overrides, calendar: calendar)
+            var days = Set(FertileWindow.days(events: cycleEvents, overrides: overrides, calendar: calendar)
                 .compactMap { PlanningInsights.date(fromDayKey: $0, calendar: calendar) })
+            for window in forecast?.periods.compactMap(\.fertile) ?? [] {
+                var day = window.lowerBound
+                while day <= window.upperBound {
+                    days.insert(day)
+                    guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+                    day = next
+                }
+            }
             for run in runs(of: days, calendar: calendar) {
                 result.append(SyncItem(key: "fertile-\(key(run.first))-\(key(run.last))",
                                        title: CalendarSyncTitles.title(.fertileWindow, discreet: discreet, symbols: symbols),
@@ -164,21 +209,24 @@ enum CalendarSyncPlanner {
             }
         }
 
-        if options.predictedPeriod,
-           let predicted = predictedPeriod(events: cycleEvents, archivedBlocks: cycleBlocks, calendar: calendar),
-           predicted >= today {
-            result.append(SyncItem(key: "predicted-\(key(predicted))",
-                                   title: CalendarSyncTitles.title(.predictedPeriod, discreet: discreet, symbols: symbols),
-                                   start: predicted, end: predicted, isAllDay: true))
+        if options.predictedPeriod {
+            for period in forecast?.periods ?? [] where period.start >= today {
+                let last = calendar.date(byAdding: .day, value: period.days - 1, to: period.start) ?? period.start
+                result.append(SyncItem(key: "predicted-\(key(period.start))-\(key(last))",
+                                       title: CalendarSyncTitles.title(.predictedPeriod, discreet: discreet, symbols: symbols),
+                                       start: period.start, end: last, isAllDay: true))
+            }
+        }
+
+        for note in plan.notes where note.showsInAppleCalendar {
+            guard let day = note.date(calendar: calendar), reachesNotes(on: day, today: today, calendar: calendar) else { continue }
+            let text = note.text.split(whereSeparator: \.isNewline).joined(separator: " ")
+            result.append(SyncItem(key: "note-\(note.id.uuidString)",
+                                   title: discreet ? CalendarSyncTitles.title(.note, discreet: true, symbols: symbols) : text,
+                                   start: day, end: day, isAllDay: true))
         }
 
         return result.sorted { ($0.start, $0.key) < ($1.start, $1.key) }
-    }
-
-    /// The next period estimate the Calendar tab shows: the current cycle's start plus its span when there is a
-    /// current cycle, else `CyclePredictionService` over the archives.
-    static func predictedPeriod(events: [Event], archivedBlocks: [ArchivedDataBlock], calendar: Calendar) -> Date? {
-        CyclePredictionService.nextPeriodStart(events: events, archivedBlocks: archivedBlocks, calendar: calendar)
     }
 
     /// What to create and what to delete so the calendar holds exactly `desired`.
@@ -214,7 +262,7 @@ extension AppSettings {
     /// The discreet symbols as stored (raw, possibly blank), sanitized.
     var calendarSyncSymbols: DiscreetSymbols {
         DiscreetSymbols(period: calendarSyncSymbolPeriod, fertileWindow: calendarSyncSymbolFertile,
-                        phaseStart: calendarSyncSymbolPhase)
+                        phaseStart: calendarSyncSymbolPhase, note: calendarSyncSymbolNote)
     }
 }
 
@@ -340,7 +388,8 @@ final class CalendarSync: ObservableObject {
     /// A removal in progress; overlapping triggers do not start a second one.
     private var removalInFlight = false
 
-    init(store: CalendarSyncStore? = nil, calendar: Calendar = .current) {
+    /// The calendar follows the time zone: the app can stay in memory through a flight.
+    init(store: CalendarSyncStore? = nil, calendar: Calendar = .autoupdatingCurrent) {
         self.store = store ?? EventKitCalendarStore(calendar: calendar)
         self.calendar = calendar
     }
@@ -363,13 +412,13 @@ final class CalendarSync: ObservableObject {
     }
 
     /// Makes the "RhythmX" calendar hold exactly the planned items.
-    func sync(events: [Event], archivedBlocks: [ArchivedDataBlock], overrides: FertileOverrides,
+    func sync(events: [Event], archivedBlocks: [ArchivedDataBlock], overrides: FertileOverrides, // swiftlint:disable:this function_parameter_count
               options: SyncOptions, discreet: Bool, symbols: DiscreetSymbols = .default,
-              today: Date = Date()) async throws {
+              plan: CalendarSyncPlan, today: Date = Date()) async throws {
         guard hasAccess else { throw SyncError.accessDenied }
         let desired = Set(CalendarSyncPlanner.items(events: events, archivedBlocks: archivedBlocks, options: options,
                                                     discreet: discreet, symbols: symbols, today: today,
-                                                    overrides: overrides, calendar: calendar))
+                                                    overrides: overrides, plan: plan, calendar: calendar))
         try store.replaceItems(with: desired)
         lastSyncedAt = Date()
         lastError = nil
@@ -388,9 +437,9 @@ final class CalendarSync: ObservableObject {
     ///   - isPlus: Plus without grace (`PurchaseStore.isPlus`); syncing stops as soon as it is false.
     ///   - verified: `PurchaseStore.entitlementVerifiedThisSession`.
     ///   - withinGrace: `PurchaseStore.isWithinPlusGrace`.
-    func reconcile(events: [Event], archivedBlocks: [ArchivedDataBlock], overrides: FertileOverrides,
+    func reconcile(events: [Event], archivedBlocks: [ArchivedDataBlock], overrides: FertileOverrides, // swiftlint:disable:this function_parameter_count
                    settings: AppSettings, isPlus: Bool, verified: Bool, withinGrace: Bool,
-                   today: Date = Date()) async {
+                   plan: CalendarSyncPlan, today: Date = Date()) async {
         let action = CalendarSyncPolicy.action(isPlus: isPlus, syncOn: settings.calendarSyncOn, hasAccess: hasAccess,
                                                verified: verified, withinGrace: withinGrace,
                                                pendingRemoval: settings.calendarSyncPendingRemoval)
@@ -402,7 +451,7 @@ final class CalendarSync: ObservableObject {
             do {
                 try await sync(events: events, archivedBlocks: archivedBlocks, overrides: overrides,
                                options: settings.calendarSyncOptions, discreet: settings.calendarSyncDiscreet,
-                               symbols: settings.calendarSyncSymbols, today: today)
+                               symbols: settings.calendarSyncSymbols, plan: plan, today: today)
                 // A full sync leaves exactly the planned events, so nothing older is waiting to go.
                 settings.calendarSyncPendingRemoval = false
             } catch {
@@ -432,22 +481,24 @@ final class CalendarSync: ObservableObject {
         let withinGrace: Bool
     }
 
-    /// Re-syncs whenever events, archives or the fertile window change, and applies the policy whenever the
+    /// Re-syncs whenever events, archives, the fertile window or notes change, and applies the policy whenever the
     /// entitlement or its verification changes (a purchase, a renewal, an expiry, a refund, or StoreKit
     /// answering after launch). Called once at launch.
-    func bind(eventStore: EventStore, archivedDataStore: ArchivedDataStore, fertileStore: FertileStore,
-              settings: AppSettings, purchaseStore: PurchaseStore) {
+    func bind(eventStore: EventStore, archivedDataStore: ArchivedDataStore, fertileStore: FertileStore, // swiftlint:disable:this function_parameter_count
+              noteStore: NoteStore, settings: AppSettings, purchaseStore: PurchaseStore) {
         cancellables.removeAll()
-        Publishers.CombineLatest3(eventStore.$events, archivedDataStore.$archivedBlocks, fertileStore.$overrides)
+        Publishers.CombineLatest4(eventStore.$events, archivedDataStore.$archivedBlocks, fertileStore.$overrides, noteStore.$notes)
             .dropFirst()
             .debounce(for: .seconds(2), scheduler: DispatchQueue.main)
-            .sink { [weak self, weak settings, weak purchaseStore] events, blocks, overrides in
-                guard let self, let settings, let purchaseStore else { return }
+            .sink { [weak self, weak settings, weak purchaseStore, weak eventStore] events, blocks, overrides, notes in
+                guard let self, let settings, let purchaseStore, let eventStore else { return }
                 Task { @MainActor in
                     await self.reconcile(events: events, archivedBlocks: blocks, overrides: overrides,
                                          settings: settings, isPlus: purchaseStore.isPlus,
                                          verified: purchaseStore.entitlementVerifiedThisSession,
-                                         withinGrace: purchaseStore.isWithinPlusGrace)
+                                         withinGrace: purchaseStore.isWithinPlusGrace,
+                                         plan: CalendarSyncPlan(notes: notes, chosenLength: eventStore.chosenLength,
+                                                                mode: settings.trackingMode))
                 }
             }
             .store(in: &cancellables)
@@ -462,12 +513,13 @@ final class CalendarSync: ObservableObject {
             }
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self, weak settings, weak eventStore, weak archivedDataStore, weak fertileStore] inputs in
-                guard let self, let settings, let eventStore, let archivedDataStore, let fertileStore else { return }
+            .sink { [weak self, weak settings, weak eventStore, weak archivedDataStore, weak fertileStore, weak noteStore] inputs in
+                guard let self, let settings, let eventStore, let archivedDataStore, let fertileStore, let noteStore else { return }
                 Task { @MainActor in
                     await self.reconcile(events: eventStore.events, archivedBlocks: archivedDataStore.archivedBlocks,
                                          overrides: fertileStore.overrides, settings: settings, isPlus: inputs.isPlus,
-                                         verified: inputs.verified, withinGrace: inputs.withinGrace)
+                                         verified: inputs.verified, withinGrace: inputs.withinGrace,
+                                         plan: CalendarSyncPlan(notes: noteStore, events: eventStore, settings: settings))
                 }
             }
             .store(in: &cancellables)
@@ -534,7 +586,7 @@ final class CalendarSync: ObservableObject {
 final class EventKitCalendarStore: CalendarSyncStore {
     /// How far around today existing app events are looked up (only inside the "RhythmX" calendar).
     static let lookbackDays = 400
-    static let lookaheadDays = 120
+    static let lookaheadDays = 400
     /// The `calendarIdentifier` of the calendar the app created. The calendar is found by this, never by title.
     static let calendarIdentifierKey = "calendarSyncCalendarIdentifier"
 
@@ -542,7 +594,7 @@ final class EventKitCalendarStore: CalendarSyncStore {
     private let calendar: Calendar
     private let defaults: UserDefaults
 
-    init(calendar: Calendar = .current, defaults: UserDefaults = .standard) {
+    init(calendar: Calendar = .autoupdatingCurrent, defaults: UserDefaults = .standard) {
         self.calendar = calendar
         self.defaults = defaults
     }

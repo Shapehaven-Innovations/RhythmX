@@ -138,4 +138,18 @@ final class CalendarMonthModelTests: XCTestCase {
         XCTAssertNil(phases[october(56)])
         XCTAssertEqual(phases[october(57)], .menstrual)
     }
+
+    func testTravellingWestKeepsTheMonthAndTheDay() throws {
+        var home = Calendar(identifier: .gregorian), away = home
+        home.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        away.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let tapped = try XCTUnwrap(home.date(from: DateComponents(year: 2027, month: 1, day: 23)))
+        let month = CalendarMonthModel(containing: tapped, calendar: home)
+        XCTAssertEqual(FertileWindow.dayKey(tapped, calendar: away), "2027-01-22", "why the month has to move")
+        XCTAssertEqual(FertileWindow.dayKey(month.day(tapped, in: away), calendar: away), "2027-01-23")
+        let moved = month.moved(to: away)
+        for cell in moved.cells.compactMap({ $0 }) {
+            XCTAssertEqual(FertileWindow.dayKey(cell.date, calendar: away), String(format: "2027-01-%02d", cell.number))
+        }
+    }
 }
