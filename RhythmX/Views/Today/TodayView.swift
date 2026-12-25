@@ -30,7 +30,7 @@ struct TodayView: View {
     @State private var addTagAfterDetail = false
     @State private var showShare = false
     @State private var showLogPeriod = false
-    @State private var periodLogged = 0
+    @State private var periodLogCount = 0
     @State private var showSkin = false
     /// Bumped at midnight (and other significant time changes) and when the app becomes active, so the
     /// insights are written again for the new day.
@@ -61,7 +61,9 @@ struct TodayView: View {
                                   today: today)
         let palette = AuraPalette.make(phase: mode == .menopause ? nil : snapshot.phase, theme: DS.Theme.current,
                                        isDark: colorScheme == .dark, hour: Calendar.current.component(.hour, from: today))
-        let alreadyLogged = mode != .menopause && PeriodStartPlan.alreadyStartedToday(snapshot: snapshot)
+        let periodLogged = mode != .menopause && PeriodStartPlan.isPeriodLogged(snapshot: snapshot)
+        // Only Log Period locks; Log Test stays open in Planning.
+        let heroLocked = periodLogged && hero.action == .logPeriod
         let skinStats = SkinStats(events: myEvents.events, archivedBlocks: archivedDataStore.archivedBlocks,
                                   today: today, window: .all)
         let todaySkin = Self.skinTags(on: today, events: myEvents.events)
@@ -93,11 +95,27 @@ struct TodayView: View {
                     TodayHeroView(hero: hero, mode: mode, snapshot: snapshot,
                                   menopauseDays: TodayMenopauseWeek.dailyCounts(events: myEvents.events, today: today),
                                   palette: palette,
-                                  actionTitle: alreadyLogged ? "Period logged" : nil,
-                                  actionDisabled: alreadyLogged) {
+                                  actionTitle: heroLocked ? "Period logged" : nil,
+                                  actionDisabled: heroLocked) {
                         perform(hero.action)
                     }
                     .padding(.top, DS.Spacing.sm)
+
+                    // Planning's moon logs a test, so its period is logged here.
+                    if mode == .planning {
+                        Button { showLogPeriod = true } label: {
+                            Text(periodLogged ? "Period logged" : "Log Period")
+                                .font(DS.Font.label.weight(.semibold))
+                                .foregroundStyle(periodLogged ? DS.Color.primaryText.opacity(0.75) : DS.Color.accent)
+                                .padding(.horizontal, DS.Spacing.sm)
+                                .frame(minHeight: 36)
+                        }
+                        .rhythmGlassButtonStyle()
+                        .tint(DS.Color.accent)
+                        .disabled(periodLogged)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.vertical, DS.Spacing.sm)
+                    }
 
                     if let insights {
                         moodLine(insights.moodLine)
@@ -175,11 +193,11 @@ struct TodayView: View {
             }
             .rhythmZoomTransition(sourceID: model.tile.id, in: tileZoom)
         }
-        // The first day, the length and the consequence live in the shared sheet (also opened from Cycles).
+        // The first day, the length and the consequence live in the shared sheet (Cycles opens it to edit).
         .sheet(isPresented: $showLogPeriod) {
-            LogPeriodSheet(now: now) { periodLogged += 1 }
+            LogPeriodSheet(now: now) { periodLogCount += 1 }
         }
-        .sensoryFeedback(.success, trigger: periodLogged)
+        .sensoryFeedback(.success, trigger: periodLogCount)
         .task(id: insightsKey) { await loadInsights() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             clockTick += 1

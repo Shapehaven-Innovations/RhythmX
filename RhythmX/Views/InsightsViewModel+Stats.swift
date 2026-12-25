@@ -9,6 +9,8 @@ extension InsightsViewModel {
         var currentCycleDay: Int?
         var currentPhase: Event.EventType?
         var nextPeriodEstimate: Date?
+        /// The running cycle's own length, the one the next period date is counted from; not the average.
+        var currentCycleLength: Int?
     }
 
     func cycleStats(today: Date = Date()) -> CycleStats {
@@ -21,7 +23,7 @@ extension InsightsViewModel {
         // Cycle length: archived cycles when present, else the current one.
         // Blocks under `CyclePredictionService.minimumCycleLength` days are not real cycles and are left out.
         // Archived late days do count: the finished cycle really lasted that long.
-        let archivedSpans = archivedBlocks.compactMap {
+        let archivedSpans = archivedBlocks.filter(\.isCycle).compactMap {
             Self.spanDays($0.groupedEvents.flatMap { $0.events }.map(\.date))
         }.filter { $0 >= CyclePredictionService.minimumCycleLength }
         let cycleLengths = archivedSpans.isEmpty ? (currentSpan.map { [$0] } ?? []) : archivedSpans
@@ -60,7 +62,8 @@ extension InsightsViewModel {
             averagePeriodLength: Self.average(periodLengths),
             currentCycleDay: day,
             currentPhase: phase,
-            nextPeriodEstimate: next
+            nextPeriodEstimate: next,
+            currentCycleLength: currentSpan
         )
     }
 

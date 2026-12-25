@@ -189,7 +189,7 @@ struct TodayHeroView: View {
         Button(action: onAction) {
             Text(actionTitle ?? hero.action.title)
                 .font(.headline)
-                .foregroundStyle(DS.Color.onAccent)
+                .foregroundStyle(actionDisabled ? DS.Color.primaryText.opacity(0.75) : DS.Color.onAccent)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, DS.Spacing.sm)

@@ -80,6 +80,30 @@ final class PhaseWidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(hero.headline, "2 days late")
     }
 
+    func testMenstrualHeroShowsPeriodDayNotCountdown() {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 32)
+        for offset in [0, 2] {
+            let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(offset))
+            XCTAssertEqual(s.phase, .menstrual)
+            let hero = TodayHero.make(mode: .cycle, snapshot: s, today: day(offset))
+            XCTAssertEqual(hero.eyebrow, "Menstrual")
+            XCTAssertEqual(hero.lead, "Period")
+            XCTAssertEqual(hero.headline, "Day \(offset + 1)")
+            XCTAssertEqual(hero.detail, "Next expected \(TodayHero.shortDate(day(32)))")
+        }
+    }
+
+    func testHeroCountsDownAgainAfterThePeriod() throws {
+        let events = CycleGenerator.events(startDate: anchor, cycleLength: 32)
+        let offset = try XCTUnwrap((0..<32).first { d in
+            PhaseWidgetSnapshot.make(events: events, archived: [], today: day(d)).phase == .follicular
+        })
+        let s = PhaseWidgetSnapshot.make(events: events, archived: [], today: day(offset))
+        let hero = TodayHero.make(mode: .cycle, snapshot: s, today: day(offset))
+        XCTAssertEqual(hero.lead, "Period in")
+        XCTAssertEqual(hero.headline, "\(32 - offset) days")
+    }
+
     func testNotOverdueHasNoOverdueDays() {
         let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
         XCTAssertNil(PhaseWidgetSnapshot.make(events: events, archived: [], today: day(13)).overdueDays)

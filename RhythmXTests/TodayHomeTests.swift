@@ -295,7 +295,7 @@ final class TodayHomeTests: XCTestCase {
         XCTAssertEqual(late.actions, [.startNewCycle])
         XCTAssertTrue(late.message.hasPrefix("Today becomes day 1"), late.message)
         XCTAssertTrue(late.message.contains("move to Past cycles"), late.message)
-        XCTAssertFalse(late.message.contains("in Cycles"), "the sheet is the one place to log a period")
+        XCTAssertTrue(late.message.contains("Edit the period start in Cycles"))
 
         for text in [early.message, late.message] {
             XCTAssertFalse(text.contains("\u{2014}") || text.contains("\u{2013}") || text.contains("--"), text)
@@ -351,7 +351,8 @@ final class TodayHomeTests: XCTestCase {
 
         // The latest Past cycle ended Oct 4, so the first day can be Oct 5 at the earliest.
         let previous = ArchivedDataBlock(date: date(2026, 10, 5),
-                                         groupedEvents: [.init(eventType: .luteal, events: CycleGenerator.events(startDate: date(2026, 9, 7, hour: 0), cycleLength: 28))])
+                                         groupedEvents: Dictionary(grouping: CycleGenerator.events(startDate: date(2026, 9, 7, hour: 0), cycleLength: 28),
+                                                                   by: \.eventType).map { .init(eventType: $0.key, events: $0.value) })
         let meno = ArchivedDataBlock(date: date(2026, 10, 19), groupedEvents: [.init(eventType: .follicular, events: [
             Event(eventType: .follicular, date: date(2026, 10, 18), note: "", tags: "Menopause:Hot Flashes", mode: .menopause)])], mode: .menopause)
         let fenced = PeriodStartPlan.pickerRange(today: today, blocks: [meno, previous], calendar: calendar)
@@ -498,9 +499,226 @@ final class TodayHomeTests: XCTestCase {
         XCTAssertNil(StartTabView.auraPhase(mode: .menopause, events: events, archived: [], overrides: FertileOverrides(), today: today))
     }
 
-    func testAlreadyStartedTodayDetection() {
-        XCTAssertTrue(PeriodStartPlan.alreadyStartedToday(snapshot: snapshot(phase: .menstrual, day: 1)))
-        XCTAssertFalse(PeriodStartPlan.alreadyStartedToday(snapshot: snapshot(phase: .menstrual, day: 2)))
+    func testLogPeriodStaysLockedThroughThePeriodDays() {
+        XCTAssertTrue(PeriodStartPlan.isPeriodLogged(snapshot: snapshot(phase: .menstrual, day: 1)))
+        XCTAssertTrue(PeriodStartPlan.isPeriodLogged(snapshot: snapshot(phase: .menstrual, day: 5)))
+        XCTAssertFalse(PeriodStartPlan.isPeriodLogged(snapshot: snapshot(phase: .follicular, day: 6)))
+        XCTAssertFalse(PeriodStartPlan.isPeriodLogged(snapshot: snapshot(phase: .luteal, day: 31, until: nil, overdue: 2)))
+        XCTAssertFalse(PeriodStartPlan.isPeriodLogged(snapshot: snapshot(phase: nil, day: nil, until: nil)))
+    }
+
+    // MARK: Edit period start
+
+    private func archivedDays(_ blocks: [ArchivedDataBlock]) -> [Date] {
+        blocks.flatMap { $0.groupedEvents.flatMap(\.events) }.map { Calendar.current.startOfDay(for: $0.date) }
+    }
+
+    /// Logged today, really started two days ago: the finished cycle gives up its last two days, tags included.
+    func testEditingTheStartBackShortensTheCycleBefore() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let made = CycleFixture.make([28, 28], runningStart: today, tags: [.init(cycle: 1, day: 27, raw: "Symptom:Cramps")])
+        let start = calendar.date(byAdding: .day, value: -2, to: today)!
+        let range = try XCTUnwrap(PeriodStartPlan.editRange(events: made.events, blocks: made.blocks, today: today))
+        XCTAssertTrue(range.contains(start))
+        XCTAssertEqual(range.upperBound, today)
+
+        let plan = PeriodStartPlan.moveStart(events: made.events, blocks: made.blocks, start: start, cycleLength: 28)
+        let blocks = try XCTUnwrap(plan.blocks)
+        XCTAssertEqual(blocks.count, 2)
+        XCTAssertEqual(archivedDays(blocks).max(), calendar.date(byAdding: .day, value: -3, to: today))
+        XCTAssertEqual(Set(archivedDays(blocks)).count, 54)
+        XCTAssertEqual(PeriodStartPlan.currentCycleStart(events: plan.events), start)
+        XCTAssertEqual(plan.events.count, 28)
+        XCTAssertEqual(plan.events.first { calendar.isDate($0.date, inSameDayAs: start) }?.tags, "Symptom:Cramps")
+        XCTAssertTrue(plan.newArchive.isEmpty)
+    }
+
+    /// The cycle before always keeps enough days to count as one; later than day 14 is a new period.
+    func testTheEditRangeKeepsBothCyclesReal() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let current = calendar.date(byAdding: .day, value: -20, to: today)!
+        let made = CycleFixture.make([28], runningStart: current)
+        let range = try XCTUnwrap(PeriodStartPlan.editRange(events: made.events, blocks: made.blocks, today: today))
+        XCTAssertEqual(range.lowerBound, calendar.date(byAdding: .day, value: -13, to: current))
+        XCTAssertEqual(range.upperBound, calendar.date(byAdding: .day, value: 13, to: current))
+        XCTAssertNil(PeriodStartPlan.editRange(events: [], blocks: made.blocks, today: today))
+    }
+
+    /// Logged by accident on day 20: the cycle before runs on to its full length, with the tags of both.
+    func testRemovingAnAccidentalPeriodBringsTheCycleBack() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let before = CycleFixture.make([28], runningStart: calendar.date(byAdding: .day, value: -19, to: today)!,
+                                       tags: [.init(cycle: 1, day: 3, raw: "Symptom:Cramps")])
+        let logged = PeriodStartPlan.make(events: before.events, start: today, cycleLength: 28)
+        var events = logged.events
+        events[0].tags = "Mood:Calm"
+        let accidental = ArchivedDataBlock(date: Date(), groupedEvents: Dictionary(grouping: logged.archive, by: \.eventType)
+            .map { .init(eventType: $0.key, events: $0.value) })
+
+        let plan = PeriodStartPlan.removePeriod(events: events, blocks: before.blocks + [accidental], cycleLength: 28)
+        let blocks = try XCTUnwrap(plan.blocks)
+        XCTAssertEqual(blocks.map(\.id), before.blocks.map(\.id))
+        let snapshot = PhaseWidgetSnapshot.make(events: plan.events, archived: blocks, today: today)
+        XCTAssertEqual(snapshot.cycleDay, 20)
+        XCTAssertEqual(snapshot.phase, .luteal)
+        XCTAssertEqual(snapshot.daysUntilNext, 9)
+        XCTAssertEqual(plan.events.filter { !$0.tags.isEmpty }.map(\.tags).sorted(), ["Mood:Calm", "Symptom:Cramps"])
+    }
+
+    /// Removed while the cycle before was already late: it reads late again, tags on late days do not stretch it.
+    func testRemovingAPeriodLoggedOnALateDayReadsLateAgain() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let made = CycleFixture.make([28], runningStart: calendar.date(byAdding: .day, value: -30, to: today)!)
+        let logged = PeriodStartPlan.make(events: made.events, start: today, cycleLength: 28)
+        var events = logged.events
+        events[0].tags = "Mood:Calm"
+        let block = ArchivedDataBlock(date: Date(), groupedEvents: Dictionary(grouping: logged.archive, by: \.eventType)
+            .map { .init(eventType: $0.key, events: $0.value) })
+        let plan = PeriodStartPlan.removePeriod(events: events, blocks: made.blocks + [block], cycleLength: 28)
+        let snapshot = PhaseWidgetSnapshot.make(events: plan.events, archived: try XCTUnwrap(plan.blocks), today: today)
+        XCTAssertEqual(snapshot.cycleDay, 31)
+        XCTAssertEqual(snapshot.overdueDays, 2)
+        XCTAssertEqual(plan.events.filter { $0.tags == "Mood:Calm" }.count, 1)
+    }
+
+    private func cycleBlock(_ events: [Event]) -> ArchivedDataBlock {
+        ArchivedDataBlock(date: Date(), groupedEvents: Dictionary(grouping: events, by: \.eventType)
+            .map { .init(eventType: $0.key, events: $0.value) })
+    }
+
+    /// A tag after the new last day stays, and the cycle keeps the length she chose.
+    func testATagPastAShortenedCycleDoesNotStretchIt() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let start = calendar.date(byAdding: .day, value: -26, to: today)!
+        var events = CycleGenerator.events(startDate: start, cycleLength: 30)
+        events[25].tags = "Mood:Calm"
+        let plan = PeriodStartPlan.moveStart(events: events, blocks: [], start: start, cycleLength: 24)
+        XCTAssertEqual(CyclePredictionService.nextPeriodStart(events: plan.events, archivedBlocks: []),
+                       calendar.date(byAdding: .day, value: 24, to: start))
+        XCTAssertEqual(PhaseWidgetSnapshot.make(events: plan.events, archived: [], today: today).overdueDays, 2)
+        XCTAssertEqual(plan.events.filter { $0.tags == "Mood:Calm" }.count, 1)
+    }
+
+    /// Tagged days left by an edit sit in their own block; removing the period still brings the real cycle back.
+    func testRemovingAfterAnEditFindsTheRealCycleBehindATagOnlyBlock() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        func day(_ back: Int) -> Date { calendar.date(byAdding: .day, value: -back, to: today)! }
+        let real = cycleBlock(CycleGenerator.events(startDate: day(35), cycleLength: 28))   // ends 8 days ago
+        var current = CycleGenerator.events(startDate: day(3), cycleLength: 28)
+        current[0].tags = "Symptom:Cramps"
+        let edit = PeriodStartPlan.moveStart(events: current, blocks: [real], start: day(1), cycleLength: 28)
+        XCTAssertEqual(edit.newArchive.map(\.tags), ["Symptom:Cramps"])
+        let blocks = [real, cycleBlock(edit.newArchive)]
+        XCTAssertTrue(try XCTUnwrap(PeriodStartPlan.editRange(events: edit.events, blocks: blocks, today: today)).contains(day(3)))
+
+        let back = PeriodStartPlan.moveStart(events: edit.events, blocks: blocks, start: day(3), cycleLength: 28)
+        XCTAssertEqual(back.blocks?.map(\.id), [real.id], "the tagged day is part of the cycle again")
+        XCTAssertEqual(back.events.filter { $0.tags == "Symptom:Cramps" }.count, 1)
+
+        let removed = PeriodStartPlan.removePeriod(events: edit.events, blocks: blocks, cycleLength: 28)
+        XCTAssertEqual(removed.blocks?.count, 0)
+        XCTAssertEqual(PeriodStartPlan.currentCycleStart(events: removed.events), day(35))
+        XCTAssertEqual(removed.events.filter { $0.tags == "Symptom:Cramps" }.count, 1)
+        XCTAssertEqual(PhaseWidgetSnapshot.make(events: removed.events, archived: [], today: today).overdueDays, 7)
+    }
+
+    /// Tagged days kept without a cycle are no cycle length and do not block the real first day.
+    func testATagOnlyBlockIsNotACycle() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        var events = CycleGenerator.events(startDate: calendar.date(byAdding: .day, value: -19, to: today)!, cycleLength: 28)
+        events[0].tags = "Mood:Calm"
+        events[19].tags = "Mood:Happy"
+        let plan = PeriodStartPlan.removePeriod(events: events, blocks: [], cycleLength: 28)
+        let block = cycleBlock(plan.newArchive)
+        XCTAssertNil(PhaseWidgetSnapshot.make(events: [], archived: [block], today: today).averageCycleLength)
+        let start = calendar.date(byAdding: .day, value: -3, to: today)!
+        XCTAssertTrue(PeriodStartPlan.pickerRange(today: today, blocks: [block]).contains(start))
+        let released = try XCTUnwrap(PeriodStartPlan.release([block], from: start))
+        XCTAssertEqual(released.events.map(\.tags), ["Mood:Happy"])
+        XCTAssertEqual(released.blocks.flatMap { $0.groupedEvents.flatMap(\.events) }.map(\.tags), ["Mood:Calm"])
+    }
+
+    /// An accidental period months after the last cycle does not revive that cycle.
+    func testRemovingAPeriodLongAfterTheLastCycleDoesNotReviveIt() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let old = cycleBlock(CycleGenerator.events(startDate: calendar.date(byAdding: .day, value: -150, to: today)!, cycleLength: 28))
+        var events = CycleGenerator.events(startDate: today, cycleLength: 28)
+        events[0].tags = "Mood:Calm"
+        let plan = PeriodStartPlan.removePeriod(events: events, blocks: [old], cycleLength: 28)
+        XCTAssertTrue(plan.events.isEmpty)
+        XCTAssertNil(plan.blocks)
+        XCTAssertEqual(plan.newArchive.map(\.tags), ["Mood:Calm"])
+    }
+
+    /// The very first period: no current cycle again, tagged days kept, Menopause entries untouched.
+    func testRemovingTheOnlyPeriodLeavesNoCycle() {
+        let today = Calendar.current.startOfDay(for: Date())
+        var events = CycleGenerator.events(startDate: today, cycleLength: 28)
+        events[0].tags = "Mood:Calm"
+        let meno = Event(eventType: .follicular, date: today, note: "", tags: "Menopause:Hot Flashes", mode: .menopause)
+        let plan = PeriodStartPlan.removePeriod(events: events + [meno], blocks: [], cycleLength: 28)
+        XCTAssertEqual(plan.events.map(\.id), [meno.id])
+        XCTAssertNil(plan.blocks)
+        XCTAssertEqual(plan.newArchive.map(\.tags), ["Mood:Calm"])
+        XCTAssertEqual(plan.newArchive.map(\.eventType), [.luteal])
+    }
+
+    /// Only the length changes: same first day, tags kept, Past cycles untouched.
+    func testEditingOnlyTheLengthKeepsTheStart() {
+        let today = Calendar.current.startOfDay(for: Date())
+        let made = CycleFixture.make([28], runningStart: today, tags: [.init(cycle: 1, day: 1, raw: "Symptom:Cramps")])
+        let plan = PeriodStartPlan.moveStart(events: made.events, blocks: made.blocks, start: today, cycleLength: 30)
+        XCTAssertNil(plan.blocks)
+        XCTAssertEqual(plan.events.count, 30)
+        XCTAssertEqual(PeriodStartPlan.currentCycleStart(events: plan.events), today)
+        XCTAssertEqual(plan.events.filter { $0.tags == "Symptom:Cramps" }.count, 1)
+    }
+
+    // MARK: One cycle length everywhere
+
+    /// Finished cycles of 34 and 30 days, and a running one that ends after 26: the average goes from 32 to 30.
+    func testANewCycleGetsTheAverageThatIncludesTheOneItEnds() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let made = CycleFixture.make([34, 30], runningStart: calendar.date(byAdding: .day, value: -26, to: today)!)
+        let before = PhaseWidgetSnapshot.make(events: made.events, archived: made.blocks, today: today)
+        XCTAssertEqual(PeriodStartPlan.defaultCycleLength(snapshot: before), 32, "the average before the period is logged")
+
+        let length = PeriodStartPlan.defaultCycleLength(events: made.events, blocks: made.blocks, start: today, today: today)
+        XCTAssertEqual(length, 30)
+        let plan = PeriodStartPlan.make(events: made.events, start: today, cycleLength: length)
+        let blocks = made.blocks + [ArchivedDataBlock(date: today, groupedEvents: Dictionary(grouping: plan.archive, by: \.eventType)
+            .map { .init(eventType: $0.key, events: $0.value) })]
+        let after = PhaseWidgetSnapshot.make(events: plan.events, archived: blocks, today: today)
+        XCTAssertEqual(after.averageCycleLength, 30)
+        XCTAssertEqual(after.daysUntilNext, 30, "the countdown and the average agree")
+    }
+
+    /// Moving a start back a few days finishes no cycle, so nothing new enters the average.
+    func testMovingAStartKeepsTheAverage() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let made = CycleFixture.make([34, 30], runningStart: calendar.date(byAdding: .day, value: -3, to: today)!)
+        XCTAssertEqual(PeriodStartPlan.defaultCycleLength(events: made.events, blocks: made.blocks, start: today, today: today), 32)
+    }
+
+    /// With a length she chose herself, the Cycles card counts to the same day as the countdown.
+    func testTheCyclesCardUsesTheRunningCyclesLength() {
+        let today = Calendar.current.startOfDay(for: Date())
+        let made = CycleFixture.make([30, 30], runningStart: today)
+        let events = CycleGenerator.events(startDate: today, cycleLength: 32)
+        let stats = InsightsViewModel(events: events, archivedBlocks: made.blocks, appSettings: AppSettings()).cycleStats(today: today)
+        XCTAssertEqual(stats.averageCycleLength, 30)
+        XCTAssertEqual(SettingsCycleInfoView.shownLength(stats), 32)
+        XCTAssertEqual(PhaseWidgetSnapshot.make(events: events, archived: made.blocks, today: today).daysUntilNext, 32)
     }
 
     // MARK: The next period after Log Period

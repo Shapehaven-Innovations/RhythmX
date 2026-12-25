@@ -12,7 +12,7 @@ struct CyclePredictionService {
         let archives = archives.filter { $0.effectiveMode != .menopause }
         guard !archives.isEmpty else { return nil }
 
-        let lengths: [Int] = archives.compactMap { block -> Int? in
+        let lengths: [Int] = archives.filter(\.isCycle).compactMap { block -> Int? in
             let allDates = block.groupedEvents.flatMap { $0.events }.map { $0.date }
             guard let first = allDates.min(), let last = allDates.max() else { return nil }
             let days = Calendar.current.dateComponents([.day], from: first, to: last).day.map { $0 + 1 }

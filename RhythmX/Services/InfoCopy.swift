@@ -112,7 +112,7 @@ enum InfoCopy {
         id: "cycles.newCycle", title: "Log period",
         paragraphs: [
             "Pick the first day of your period, even if it was a few days ago, and your usual cycle length. RhythmX fills in the four phases from that day.",
-            "The days before that first day move to Past cycles as one finished cycle. Early in a cycle you can move the start instead, so a day logged by mistake leaves no tiny cycle behind. Tags you logged stay on their days.",
+            "The days before that first day move to Past cycles as one finished cycle. Early in a cycle you can move the start instead, so a day logged by mistake leaves no tiny cycle behind. Tags you logged stay on their days. To change the start later, use Edit period start in Cycles.",
         ])
 
     static let freshStretch = InfoTopic(

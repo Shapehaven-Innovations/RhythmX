@@ -32,7 +32,11 @@ final class RhythmXUITests: XCTestCase {
     func testTodayLaunches() {
         let today = app.tabBars.buttons["Today"]
         XCTAssertTrue(today.waitForExistence(timeout: 90), "app did not load")
-        today.tap() // the app restores the last selected tab
+        // The app restores the last selected tab, and the splash can take the first taps.
+        for _ in 0..<5 where !today.isSelected {
+            today.tap()
+            _ = XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "isSelected == YES"), evaluatedWith: today)], timeout: 4)
+        }
         XCTAssertTrue(today.isSelected)
         XCTAssertTrue(app.scrollViews.firstMatch.waitForExistence(timeout: 30), "Today did not load")
     }

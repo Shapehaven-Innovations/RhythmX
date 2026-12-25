@@ -87,7 +87,8 @@ final class LogPeriodScreenshotTests: XCTestCase {
             return (events, archive)
         }
 
-        func sheetOverToday(events: EventStore, archive: ArchivedDataStore, start: Date?) -> some View {
+        func sheetOverToday(events: EventStore, archive: ArchivedDataStore, start: Date?, isEdit: Bool = false,
+                            showsSheet: Bool = true) -> some View {
             let insights = TemplateInsightWriter().insights(for: InsightFacts.make(events: events.events, archivedBlocks: archive.archivedBlocks,
                                                                                      mode: .cycle, today: now))
             return TabView {
@@ -99,7 +100,7 @@ final class LogPeriodScreenshotTests: XCTestCase {
                 Color.clear.tabItem { Label("Settings", systemImage: "gearshape") }
             }
             .tint(DS.Color.accent)
-            .sheet(isPresented: .constant(true)) { LogPeriodSheet(now: now, initialStart: start) }
+            .sheet(isPresented: .constant(showsSheet)) { LogPeriodSheet(isEdit: isEdit, now: now, initialStart: start) }
             .environment(\.auraPhase, PhaseWidgetSnapshot.make(events: events.events, archived: archive.archivedBlocks, today: now).phase)
             .environmentObject(events)
             .environmentObject(archive)
@@ -120,7 +121,17 @@ final class LogPeriodScreenshotTests: XCTestCase {
         try snap(sheetOverToday(events: early, archive: earlyArchive, start: day(-2)), style: .light,
                  name: "log-period-sheet--past-move--blush-light", folder: folder)
 
-        // The Cycles tab: current cycle, Log period, the Past cycles inline and the phases guide.
+        // Edit period start from Cycles, moved two days back into the cycle before; Planning with the period logged.
+        try snap(sheetOverToday(events: early, archive: earlyArchive, start: day(-5), isEdit: true), style: .light,
+                 name: "edit-period-sheet--blush-light", folder: folder)
+        settings.trackingMode = .planning
+        try snap(sheetOverToday(events: early, archive: earlyArchive, start: nil, showsSheet: false), style: .light,
+                 name: "today-planning-period-logged--blush-light", folder: folder)
+        settings.trackingMode = .cycle
+        try snap(sheetOverToday(events: early, archive: earlyArchive, start: nil, showsSheet: false), style: .light,
+                 name: "today-period-logged--blush-light", folder: folder)
+
+        // The Cycles tab: current cycle, Edit period start, the Past cycles inline and the phases guide.
         func cyclesTab(events: EventStore, archive: ArchivedDataStore) -> some View {
             TabView(selection: .constant(3)) {
                 Color.clear.tabItem { Label("Today", systemImage: "moonphase.first.quarter") }.tag(0)

@@ -1,6 +1,6 @@
 //
 //  SettingsCycleInfoView.swift
-//  The Cycles tab: the current cycle, Log period (the same sheet as the moon on Today), the Past cycles
+//  The Cycles tab: the current cycle, Edit period start (new periods are logged on Today), the Past cycles
 //  inline with a link to the full list, what her period may be telling her, and the phases guide. Menopause has no periods to log, so it keeps
 //  its own "Start a fresh stretch" card instead.
 //
@@ -12,7 +12,7 @@ struct SettingsCycleInfoView: View {
     @EnvironmentObject var archivedDataStore: ArchivedDataStore
     @EnvironmentObject var appSettings: AppSettings
 
-    @State private var showLogPeriod = false
+    @State private var showEditPeriod = false
 
     // Menopause only: the fresh stretch card and its prompts.
     @State private var selectedStartDate: Date = Date()
@@ -30,7 +30,7 @@ struct SettingsCycleInfoView: View {
                 VStack(spacing: DS.Spacing.md) {
                     currentCycleCard
 
-                    if isMenopause { freshStretchCard } else { logPeriodCard }
+                    if isMenopause { freshStretchCard } else { periodStartCard }
 
                     pastCyclesSection
 
@@ -47,7 +47,7 @@ struct SettingsCycleInfoView: View {
             }
             .themedPage()
             .navigationTitle("Cycles")
-            .sheet(isPresented: $showLogPeriod) { LogPeriodSheet() }
+            .sheet(isPresented: $showEditPeriod) { LogPeriodSheet(isEdit: true) }
             .alert("Cycle Events Generated", isPresented: $showCycleGeneratedAlert) {
                 Button("OK") {
                     eventStore.reloadCalendarIcons()
@@ -106,12 +106,17 @@ struct SettingsCycleInfoView: View {
         return day > length ? "Day \(day)" : "Day \(day) of \(length)"
     }
 
+    /// "Day 1 of N" uses the running cycle's length, so N matches the countdown on Today, the Calendar and the widget.
+    static func shownLength(_ stats: InsightsViewModel.CycleStats) -> Int {
+        stats.currentCycleLength ?? stats.averageCycleLength ?? 28
+    }
+
     private var currentCycleCard: some View {
         HStack(spacing: DS.Spacing.md) {
-            PhaseRingView(cycleLength: stats.averageCycleLength ?? 28, currentPhase: stats.currentPhase)
+            PhaseRingView(cycleLength: Self.shownLength(stats), currentPhase: stats.currentPhase)
                 .frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Self.cycleTitle(day: stats.currentCycleDay, length: stats.averageCycleLength ?? 28,
+                Text(Self.cycleTitle(day: stats.currentCycleDay, length: Self.shownLength(stats),
                                      nextPeriod: stats.nextPeriodEstimate, today: Date()))
                     .font(DS.Font.sectionHeader).foregroundColor(DS.Color.primaryText)
                 if isMenopause {
@@ -129,16 +134,19 @@ struct SettingsCycleInfoView: View {
         .cardStyle()
     }
 
-    // MARK: - Log period
+    // MARK: - Period start
 
-    private var logPeriodCard: some View {
+    /// New periods are logged on Today; here a wrong first day or length of the running cycle is corrected.
+    private var periodStartCard: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Text(stats.currentCycleDay == nil
-                 ? "Log your period's first day to start your cycle, even if it was a few days ago."
-                 : "Log your period's first day when it comes, even if it was a few days ago. The cycle so far moves to Past cycles.")
+                 ? "When your period starts, use Log Period on Today. Your cycle appears here."
+                 : "Wrong date? Change when this cycle started. Log a new period on Today.")
                 .font(DS.Font.caption).foregroundColor(DS.Color.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
-            PrimaryButton(title: "Log period") { showLogPeriod = true }
+            if stats.currentCycleDay != nil {
+                SecondaryButton(title: "Edit period start") { showEditPeriod = true }
+            }
         }
         .cardStyle()
     }
