@@ -15,7 +15,7 @@ final class HormoneCurveTests: XCTestCase {
     func testLevelsStayBetweenZeroAndOneHundred() {
         for length in [20, 28, 35, 45] {
             for sample in HormoneCurve.samples(length: length) {
-                for value in [sample.estrogen, sample.progesterone, sample.lh] {
+                for value in [sample.estrogen, sample.progesterone, sample.lh, sample.fsh] {
                     XCTAssertGreaterThanOrEqual(value, 0)
                     XCTAssertLessThanOrEqual(value, 100)
                 }
@@ -55,6 +55,13 @@ final class HormoneCurveTests: XCTestCase {
                              HormoneCurve.level(.estrogen, day: 3, length: 28) + 30)
     }
 
+    func testFSHPeaksWithLHAndIsLowInTheLutealPhase() {
+        XCTAssertEqual(peakDay(.fsh, length: 28), peakDay(.lh, length: 28), accuracy: 0.5)
+        let luteal = HormoneCurve.level(.fsh, day: 21, length: 28)
+        XCTAssertGreaterThan(HormoneCurve.level(.fsh, day: 3, length: 28), luteal + 10)
+        XCTAssertGreaterThan(HormoneCurve.level(.fsh, day: 28, length: 28), luteal + 5)
+    }
+
     func testMarkerSitsOnTheProgesteroneCurveAtToday() {
         let marker = HormoneCurve.marker(day: 26, length: 28)
         XCTAssertEqual(marker.day, 26)
@@ -87,6 +94,7 @@ final class HormoneCurveTests: XCTestCase {
         XCTAssertTrue(HormoneCurve.summary(day: 10, length: 28).hasSuffix("estrogen is usually rising."))
         XCTAssertTrue(HormoneCurve.summary(day: 14, length: 28).hasSuffix("LH and estrogen usually peak around now."))
         XCTAssertTrue(HormoneCurve.summary(day: 19, length: 28).hasSuffix("progesterone is usually rising."))
+        XCTAssertTrue(HormoneCurve.summary(day: 22, length: 28).hasSuffix("progesterone is usually high."))
         XCTAssertTrue(HormoneCurve.summary(day: 30, length: 35).hasSuffix("progesterone is usually falling."))
     }
 

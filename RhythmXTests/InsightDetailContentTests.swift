@@ -23,7 +23,7 @@ final class InsightDetailContentTests: XCTestCase {
         let content = make(.pattern, mode: .cycle)
         XCTAssertEqual(content.chart, .hormones(day: 26, length: 28, fertileBand: nil))
         XCTAssertFalse(content.showsFertilityLine)
-        XCTAssertEqual(content.eyebrow, "Day 26 · Luteal")
+        XCTAssertEqual(content.eyebrow, "Luteal, day 26")
     }
 
     func testPlanningShowsTheFertileBandAndTheBirthControlLine() {
@@ -40,13 +40,28 @@ final class InsightDetailContentTests: XCTestCase {
         let content = make(.menopauseSymptoms, mode: .menopause, phase: .luteal, day: 26, weeks: [1, 2, 3])
         XCTAssertEqual(content.chart, .menopauseTrend(weeks: [0, 0, 0, 0, 0, 1, 2, 3]))
         XCTAssertFalse(content.showsFertilityLine)
-        XCTAssertFalse(content.eyebrow.contains("Day"))
+        XCTAssertFalse(content.eyebrow.localizedCaseInsensitiveContains("day"))
         XCTAssertFalse(content.eyebrow.contains("Luteal"))
     }
 
     func testMenopauseTrendKeepsTheLastEightWeeks() {
         let content = make(.sleep, mode: .menopause, weeks: Array(1...10))
         XCTAssertEqual(content.chart, .menopauseTrend(weeks: Array(3...10)))
+    }
+
+    func testPossibleTodayAndEnergySayThePhaseIsEstimated() {
+        XCTAssertEqual(make(.possibleToday, mode: .cycle).eyebrow, "Luteal, day 26, estimated")
+        XCTAssertEqual(make(.energy, mode: .cycle).eyebrow, "Luteal, day 26, estimated")
+        XCTAssertEqual(make(.energy, mode: .cycle, phase: .menstrual, day: 2).eyebrow, "Menstrual, day 2", "she logged it")
+    }
+
+    func testTheCycleDaySheetIsCalledYourCycleAndCarriesTheBirthControlLine() {
+        for mode in [TrackingMode.cycle, .planning] {
+            let content = make(.cycleDay, mode: mode)
+            XCTAssertEqual(content.title, "Your cycle")
+            XCTAssertTrue(content.showsFertilityLine, "it shows an ovulation estimate")
+        }
+        XCTAssertEqual(make(.energy, mode: .cycle).title, "Title")
     }
 
     func testNoCycleDayMeansNoCurve() {

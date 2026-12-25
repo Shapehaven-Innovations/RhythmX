@@ -188,63 +188,101 @@ final class OnboardingInsightScreenshotTests: XCTestCase {
         }
     }
 
-    /// The filled sheets, the Insights card and the flow screen, with four finished cycles and with none.
-    func testWritesFlowScreenshots() throws {
-        guard let dir = ProcessInfo.processInfo.environment["RHYTHMX_SCREENSHOT_DIR"], !dir.isEmpty else {
-            throw XCTSkip("set TEST_RUNNER_RHYTHMX_SCREENSHOT_DIR to write review screenshots")
+    /// The temperature card on the first day of a new cycle, with levels only and with readings, and three days in.
+    func testWritesBasalCardAfterANewPeriod() throws {
+        let folder = try screenshotFolder()
+        let now = Date()
+        for (name, tags, day) in [("levels", ["Low BBT", "Low BBT", "Medium BBT", "High BBT"], 0), ("levels-day3", ["Low BBT", "Low BBT", "Medium BBT", "High BBT"], 2),
+                                  ("readings", ["36.4", "36.35", "36.6", "36.7"], 0)] {
+            let made = CycleFixture.make([28], runningStart: Calendar.current.date(byAdding: .day, value: -day, to: now.startOfDay)!, tags:
+                (0..<24).map { .init(cycle: 0, day: $0 + 3, raw: "Basal Temp:\(tags[min($0 / 6, 3)])") }
+                + (0..<day).map { .init(cycle: 1, day: $0 + 1, raw: "Basal Temp:Low BBT") })
+            let graph = BasalTempGraph.make(events: made.events, temperatures: [], today: now,
+                                            previousCycle: CycleHistory.make(events: made.events, archivedBlocks: made.blocks).cycles.last, expectedLength: 28)
+            let view = BasalTempCard(graph: graph, likelyOvulation: nil, includesHealth: false) {}.auraCard().padding()
+                .environmentObject(AppSettings())
+            try writeScreenshot(view, style: .light, name: "basal-new-cycle-\(name)", folder: folder, height: 460)
         }
-        let folder = URL(fileURLWithPath: dir, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    /// Your cycle, Your energy and Possible today, the period card and the flow screen: whole pages, with four
+    /// finished cycles and with none, light and dark, and full at an accessibility text size.
+    func testWritesInsightSheetsFullAndEmpty() throws {
+        let folder = try screenshotFolder()
         let settings = AppSettings()
         let saved = (settings.trackingMode, settings.themeID)
         defer {
             settings.trackingMode = saved.0
             settings.themeID = saved.1
         }
-        settings.trackingMode = .cycle
         settings.themeID = AppTheme.blush.id
 
         let now = Date()
-        let lengths = [24, 27, 34, 27]
-        var start = Calendar.current.date(byAdding: .day, value: -27 - lengths.reduce(0, +), to: now.startOfDay)!
-        var blocks: [ArchivedDataBlock] = []
-        for (index, length) in lengths.enumerated() {
-            var events = CycleGenerator.events(startDate: start, cycleLength: length)
-            events[1].tags = "Symptom:Flow, Symptom:Fatigue"
-            events[1].setIntensity(index == 1 ? .light : .heavy, for: "Symptom:Flow")
-            events[2].tags = "Symptom:Flow"
-            events[2].setIntensity(index == 1 ? .light : .heavy, for: "Symptom:Flow")
-            events[8].tags = "Symptom:Increased Energy"
-            events[21].tags = index == 1 ? "Symptom:Fatigue, Symptom:Food Cravings" : "\(TagFormLogic.headlineSymptoms(for: .luteal)[0].raw), Symptom:Fatigue"
-            blocks.append(ArchivedDataBlock(date: events.last!.date, groupedEvents: Dictionary(grouping: events, by: \.eventType)
-                .map { .init(eventType: $0.key, events: $0.value) }))
-            start = Calendar.current.date(byAdding: .day, value: length, to: start)!
-        }
-        let store = EventStore(preview: true)
-        store.events = CycleGenerator.events(startDate: start, cycleLength: 28)
-
-        for (data, archived) in [("full", blocks), ("empty", [])] {
-            let facts = InsightFacts.make(events: store.events, archivedBlocks: archived, mode: .cycle, today: now)
-            let insights = TemplateInsightWriter().insights(for: facts)
-            let snapshot = PhaseWidgetSnapshot.make(events: store.events, archived: archived, today: now)
-            let flow = FlowInsights.make(events: store.events, archivedBlocks: archived)
-            let sizes: [(String, DynamicTypeSize)] = [("", .large), ("-ax3", .accessibility3)]
-            for style in [UIUserInterfaceStyle.light, .dark] {
-                for (suffix, size) in sizes where size == .large || (style == .dark && data == "full") {
-                    let name = "\(data)-\(style == .dark ? "dark" : "light")\(suffix)"
-                    for kind in [DailyInsightTile.Kind.energy, .possibleToday] {
-                        let model = TodayView.detailModel(tile: try XCTUnwrap(insights.tile(kind)), mode: .cycle, events: store.events,
-                                                          archivedBlocks: archived, insights: insights, facts: facts, snapshot: snapshot,
-                                                          hotFlashWeeks: [], sharerName: "", today: now)
-                        try snap(DailyInsightDetailView(model: model, fixedProgress: 1)
-                            .background(InsightSheetBackground(phase: model.phase))
-                            .environmentObject(store).dynamicTypeSize(size), style: style, name: "flow-\(kind)-\(name)", folder: folder)
-                    }
-                    try snap(ScrollView { FlowInsightCard(insights: flow).padding() }.themedPage().dynamicTypeSize(size),
-                             style: style, name: "flow-card-\(name)", folder: folder)
-                    try snap(FlowDetailView(insights: flow, open: []).dynamicTypeSize(size), style: style, name: "flow-detail-closed-\(name)", folder: folder)
-                    try snap(FlowDetailView(insights: flow).dynamicTypeSize(size), style: style, name: "flow-detail-\(name)", folder: folder)
+        let rich = CycleFixture.rich(today: now)
+        let empty = CycleGenerator.events(startDate: Calendar.current.date(byAdding: .day, value: -21, to: now.startOfDay)!, cycleLength: 28)
+        for (data, events, archived) in [("full", rich.events, rich.blocks), ("empty", empty, [])] {
+            let store = EventStore(preview: true)
+            store.events = events
+            let flow = FlowInsights.make(events: events, archivedBlocks: archived)
+            for (suffix, style, size) in [("light", UIUserInterfaceStyle.light, DynamicTypeSize.large), ("dark", .dark, .large),
+                                          ("light-ax3", .light, .accessibility3)] where size == .large || data == "full" {
+                let isLarge = size != .large
+                for (kind, mode) in [(DailyInsightTile.Kind.cycleDay, TrackingMode.cycle), (.cycleDay, .planning), (.energy, .cycle), (.possibleToday, .cycle)] {
+                    settings.trackingMode = mode
+                    let facts = InsightFacts.make(events: events, archivedBlocks: archived, mode: mode, today: now)
+                    let insights = TemplateInsightWriter().insights(for: facts)
+                    let model = TodayView.detailModel(
+                        tile: try XCTUnwrap(insights.tile(kind)), mode: mode, events: events, archivedBlocks: archived, insights: insights,
+                        facts: facts, snapshot: PhaseWidgetSnapshot.make(events: events, archived: archived, today: now),
+                        hotFlashWeeks: [], sharerName: "", today: now, sleep: CycleFixture.sleep(for: archived))
+                    let view = DailyInsightDetailView(model: model, fixedProgress: 1)
+                        .background(InsightSheetBackground(phase: model.phase))
+                        .environmentObject(store).dynamicTypeSize(size)
+                    try writeScreenshot(view, style: style, name: "new-\(kind)-\(mode.rawValue)-\(data)-\(suffix)", folder: folder, height: 1900, pages: isLarge ? 3 : 1)
                 }
+                try writeScreenshot(ScrollView { PeriodSignsCard(insights: flow).padding() }.themedPage().environment(\.auraPhase, .luteal)
+                    .dynamicTypeSize(size), style: style, name: "new-period-\(data)-\(suffix)", folder: folder, height: 1400, pages: isLarge ? 3 : 1)
+                let archive = ArchivedDataStore()
+                archive.archivedBlocks = archived
+                settings.trackingMode = .cycle
+                try writeScreenshot(SettingsCycleInfoView().environmentObject(store).environmentObject(archive).environmentObject(settings)
+                    .dynamicTypeSize(size), style: style, name: "new-cycles-\(data)-\(suffix)", folder: folder, height: 2300, pages: isLarge ? 3 : 1)
+                try writeScreenshot(FlowDetailView(insights: flow, startsAtCare: true).dynamicTypeSize(size), style: style,
+                                    name: "new-care-\(data)-\(suffix)", folder: folder)
+            }
+        }
+        // A late period, and the day before, when low energy is already logged.
+        settings.trackingMode = .cycle
+        let store = EventStore(preview: true)
+        store.events = rich.events
+        for (name, offset, kind) in [("late", 9, DailyInsightTile.Kind.cycleDay), ("late", 9, .energy), ("logged", -1, .energy)] {
+            let day = Calendar.current.date(byAdding: .day, value: offset, to: now)!
+            let facts = InsightFacts.make(events: rich.events, archivedBlocks: rich.blocks, mode: .cycle, today: day)
+            let insights = TemplateInsightWriter().insights(for: facts)
+            let model = TodayView.detailModel(
+                tile: try XCTUnwrap(insights.tile(kind)), mode: .cycle, events: rich.events, archivedBlocks: rich.blocks, insights: insights,
+                facts: facts, snapshot: PhaseWidgetSnapshot.make(events: rich.events, archived: rich.blocks, today: day),
+                hotFlashWeeks: [], sharerName: "", today: day)
+            try writeScreenshot(DailyInsightDetailView(model: model, fixedProgress: 1).background(InsightSheetBackground(phase: model.phase))
+                .environmentObject(store), style: .light, name: "new-\(kind)-\(name)", folder: folder, height: 1900)
+        }
+        // The other themes, drawn only while Plus is active.
+        let savedPlus = AppGroup.defaults.object(forKey: PersistenceKeys.plusExpiry)
+        defer { AppGroup.defaults.set(savedPlus, forKey: PersistenceKeys.plusExpiry) }
+        AppGroup.defaults.set(now.addingTimeInterval(86_400), forKey: PersistenceKeys.plusExpiry)
+        let facts = InsightFacts.make(events: rich.events, archivedBlocks: rich.blocks, mode: .cycle, today: now)
+        let insights = TemplateInsightWriter().insights(for: facts)
+        for theme in AppTheme.all where theme.id != AppTheme.blush.id {
+            settings.themeID = theme.id
+            for (suffix, style) in [("light", UIUserInterfaceStyle.light), ("dark", .dark)] {
+                let model = TodayView.detailModel(
+                    tile: try XCTUnwrap(insights.tile(.energy)), mode: .cycle, events: rich.events, archivedBlocks: rich.blocks, insights: insights,
+                    facts: facts, snapshot: PhaseWidgetSnapshot.make(events: rich.events, archived: rich.blocks, today: now),
+                    hotFlashWeeks: [], sharerName: "", today: now)
+                try writeScreenshot(DailyInsightDetailView(model: model, fixedProgress: 1).background(InsightSheetBackground(phase: model.phase))
+                    .environmentObject(store), style: style, name: "new-energy-\(theme.id)-\(suffix)", folder: folder, height: 1500)
+                try writeScreenshot(ScrollView { PeriodSignsCard(insights: FlowInsights.make(events: rich.events, archivedBlocks: rich.blocks)).padding() }
+                    .themedPage().environment(\.auraPhase, .luteal), style: style, name: "new-period-\(theme.id)-\(suffix)", folder: folder, height: 1000)
             }
         }
     }

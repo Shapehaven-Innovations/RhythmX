@@ -90,6 +90,31 @@ struct NotificationScheduler {
         }
     }
 
+    /// The day the period reminders are about: the estimate the calendar shows. None in Menopause mode.
+    static func cycleReminderDate(events: [Event], archivedBlocks: [ArchivedDataBlock], mode: TrackingMode) -> Date? {
+        mode == .menopause ? nil : CyclePredictionService.nextPeriodStart(events: events, archivedBlocks: archivedBlocks)
+    }
+
+    /// Replaces the period reminders with the ones for the current estimate; with none, the old ones go.
+    static func scheduleCycleReminders(events: [Event], archivedBlocks: [ArchivedDataBlock], mode: TrackingMode, dayBefore: Bool, dayOf: Bool) {
+        guard let next = cycleReminderDate(events: events, archivedBlocks: archivedBlocks, mode: mode) else {
+            cancelAllCycleReminders()
+            return
+        }
+        scheduleCycleReminders(for: next, dayBefore: dayBefore, dayOf: dayOf)
+    }
+
+    /// The same with her settings. Called wherever a period, the Past cycles or a reminder setting changes.
+    @MainActor
+    static func updateCycleReminders(events: EventStore, archived: ArchivedDataStore, settings: AppSettings) {
+        guard settings.notificationsEnabled else {
+            cancelAllCycleReminders()
+            return
+        }
+        scheduleCycleReminders(events: events.cycleEvents, archivedBlocks: archived.cycleBlocks, mode: settings.trackingMode,
+                               dayBefore: settings.notifyDayBefore, dayOf: settings.notifyDayOf)
+    }
+
     static func cancelAllCycleReminders() {
         UNUserNotificationCenter.current()
             .removePendingNotificationRequests(withIdentifiers: [
@@ -98,16 +123,20 @@ struct NotificationScheduler {
             ])
     }
 
+    /// 8:00 on `date`, nil once that has passed. Not midnight: rescheduling that morning must keep the reminder.
+    static func reminderTime(on date: Date, now: Date = Date()) -> DateComponents? {
+        var components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        components.hour = 8
+        components.minute = 0
+        return Calendar.current.date(from: components).flatMap { $0 > now ? components : nil }
+    }
+
     private static func schedule(id: String, title: String, body: String, date: Date) {
-        guard date > Date() else { return }
+        guard let components = reminderTime(on: date) else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
-
-        var components = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        components.hour = 8
-        components.minute = 0
 
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)

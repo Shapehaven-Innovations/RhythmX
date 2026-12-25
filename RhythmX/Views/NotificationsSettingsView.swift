@@ -151,7 +151,7 @@ struct NotificationsSettingsView: View {
         let insight = NotificationsPage.insightPreview(todaysInsights, discreet: appSettings.dailyInsightsDiscreet)
         let insightFire = appSettings.dailyInsights.nextFireDate(after: today)
         let period = appSettings.notificationsEnabled
-            ? NotificationsPage.periodPreview(predicted: CyclePredictionService.predictedStartDate(from: archivedDataStore.cycleBlocks),
+            ? NotificationsPage.periodPreview(predicted: NotificationScheduler.cycleReminderDate(events: myEvents.cycleEvents, archivedBlocks: archivedDataStore.cycleBlocks, mode: appSettings.trackingMode),
                                               dayBefore: appSettings.notifyDayBefore, dayOf: appSettings.notifyDayOf,
                                               now: today, discreet: appSettings.dailyInsightsDiscreet)
             : nil
@@ -480,16 +480,7 @@ struct NotificationsSettingsView: View {
     }
 
     private func reschedulePeriod() {
-        guard appSettings.notificationsEnabled else {
-            NotificationScheduler.cancelAllCycleReminders()
-            return
-        }
-        guard let predicted = CyclePredictionService.predictedStartDate(from: archivedDataStore.cycleBlocks) else { return }
-        NotificationScheduler.scheduleCycleReminders(
-            for: predicted,
-            dayBefore: appSettings.notifyDayBefore,
-            dayOf: appSettings.notifyDayOf
-        )
+        NotificationScheduler.updateCycleReminders(events: myEvents, archived: archivedDataStore, settings: appSettings)
     }
 
     private func rescheduleAll() {

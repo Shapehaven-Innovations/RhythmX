@@ -52,7 +52,10 @@ struct InsightDetailContent: Equatable {
             let length = HormoneCurve.clampedLength(cycleLength)
             let band = mode == .planning || tile.kind == .fertile ? HormoneCurve.fertileBand(length: length) : nil
             chart = .hormones(day: min(day, length), length: length, fertileBand: band)
-            eyebrow = phase.map { "Day \(day) · \($0.rawValue.capitalized)" } ?? "Day \(day)"
+            // The period is logged; the phases after it are worked out.
+            let isEstimate = phase != .menstrual && (tile.kind == .possibleToday || tile.kind == .energy)
+            let estimated = isEstimate ? ", estimated" : ""
+            eyebrow = phase.map { "\($0.rawValue.capitalized), day \(day)\(estimated)" } ?? "Day \(day)"
         } else {
             chart = .none
             eyebrow = mode.title
@@ -71,12 +74,13 @@ struct InsightDetailContent: Equatable {
         }
 
         let fertility: Bool = {
-            if tile.kind == .fertile { return true }
+            // Your cycle names an estimated ovulation day in every mode.
+            if tile.kind == .fertile || (tile.kind == .cycleDay && cycleDay != nil) { return true }
             if case .hormones(_, _, let band) = chart { return band != nil }
             return false
         }()
 
-        return InsightDetailContent(eyebrow: eyebrow, title: tile.title, chart: chart, chips: chips,
+        return InsightDetailContent(eyebrow: eyebrow, title: tile.kind == .cycleDay ? "Your cycle" : tile.title, chart: chart, chips: chips,
                                     showsFertilityLine: fertility,
                                     shareKind: shareKind(for: tile.kind, available: shareKinds))
     }

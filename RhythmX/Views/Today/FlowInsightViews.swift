@@ -1,7 +1,6 @@
 //  FlowInsightViews.swift
-//  "What your flow says": the one-line card on the insight sheets, the fuller card in Insights with a bar per
-//  finished cycle, and the screen both open. On that screen the main care signs always show, in a plain card
-//  under the topics; the full list is one tap away. Cycle and Planning only.
+//  "What your flow says": the screen the period card in Cycles opens (`PeriodSignsCard`). The main care signs always
+//  show, in a plain card under the topics; the full list is one tap away. Cycle and Planning only.
 
 import SwiftUI
 
@@ -18,178 +17,44 @@ struct WorthALookBadge: View {
     }
 }
 
-/// One line on the Your energy and Possible today sheets.
-struct FlowSummaryCard: View {
-    let insights: FlowInsights
-    @State private var showDetail = false
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        Button { showDetail = true } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "drop")
-                    .foregroundColor(DS.Color.accent)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    let layout = dynamicTypeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
-                    layout {
-                        Text(FlowGuideContent.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(DS.Color.primaryText)
-                        if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                        if !insights.worthALook.isEmpty { WorthALookBadge() }
-                    }
-                    Text(insights.summary)
-                        .font(.footnote)
-                        .foregroundColor(DS.Color.primaryText)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(DS.Color.secondaryText)
-                    .accessibilityHidden(true)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CardSurface(cornerRadius: 22))
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens your flow facts and the guide")
-        .sheet(isPresented: $showDetail) { FlowDetailView(insights: insights) }
-    }
-}
-
-/// The card in Insights: a sentence, then one bar per finished cycle.
-struct FlowInsightCard: View {
-    let insights: FlowInsights
-    @State private var showDetail = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-                Text(FlowGuideContent.title)
-                    .font(DS.Font.sectionHeader)
-                    .foregroundColor(DS.Color.primaryText)
-                    .accessibilityAddTraits(.isHeader)
-                Text(insights.longSummary)
-                    .font(DS.Font.label)
-                    .foregroundColor(DS.Color.primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if insights.hasEnough {
-                FlowCycleBars(cycles: insights.cycles)
-                Text("Each bar runs from one period start to the next.")
-                    .font(DS.Font.caption)
-                    .foregroundColor(DS.Color.secondaryText)
-            } else {
-                CyclesToGo(count: insights.cycles.count)
-                Text("\(insights.cycles.count) of \(CycleHistory.minimumCycles) finished cycles. \(FlowGuideContent.howCounted)")
-                    .font(DS.Font.caption)
-                    .foregroundColor(DS.Color.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if !insights.worthALook.isEmpty {
-                Label {
-                    Text("**Worth a look:** \(insights.worthALook.map { FlowGuideContent.entry(for: $0).title }.joined(separator: ", "))")
-                } icon: {
-                    Image(systemName: "eye").foregroundColor(DS.Color.accent)
-                }
-                .font(DS.Font.caption)
-                .foregroundColor(DS.Color.primaryText)
-            }
-            Divider()
-            Button { showDetail = true } label: {
-                HStack {
-                    Text(insights.worthALook.isEmpty ? "Read the flow guide" : "See what this can mean")
-                        .font(DS.Font.label.weight(.semibold))
-                    Spacer()
-                    Image(systemName: "chevron.right").font(DS.Font.caption).accessibilityHidden(true)
-                }
-                .foregroundColor(DS.Color.accent)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        .cardStyle()
-        .sheet(isPresented: $showDetail) { FlowDetailView(insights: insights) }
-    }
-}
-
-private struct FlowCycleBars: View {
-    let cycles: [FlowInsights.Cycle]
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        let longest = Double(max(cycles.map(\.length).max() ?? 1, 1))
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(cycles) { cycle in
-                let layout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                    : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
-                layout {
-                    Text(cycle.start, format: .dateTime.month(.abbreviated).day())
-                        .font(DS.Font.caption)
-                        .foregroundColor(DS.Color.secondaryText)
-                        .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : 52, alignment: .leading)
-                        .padding(.top, 5)
-                    VStack(alignment: .leading, spacing: 3) {
-                        GeometryReader { geo in
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(DS.Color.accent.opacity(0.28))
-                                .frame(width: geo.size.width * Double(cycle.length) / longest)
-                        }
-                        .overlay(alignment: .leading) {
-                            Text("\(cycle.length) days")
-                                .font(DS.Font.caption.weight(.semibold))
-                                .foregroundColor(DS.Color.primaryText)
-                                .padding(.leading, 10)
-                        }
-                        .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 48 : 28)
-                        if let flow = FlowInsights.flowText(cycle) {
-                            Text(flow).font(DS.Font.caption).foregroundColor(DS.Color.secondaryText)
-                        }
-                    }
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-}
-
 // MARK: - Detail
 
 struct FlowDetailView: View {
     let insights: FlowInsights
+    /// Opens at "When to get care".
+    let startsAtCare: Bool
     @State private var open: Set<FlowInsights.Topic>
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static let careID = "care"
+
     /// The first topic worth a look starts open.
-    init(insights: FlowInsights, open: Set<FlowInsights.Topic>? = nil) {
+    init(insights: FlowInsights, open: Set<FlowInsights.Topic>? = nil, startsAtCare: Bool = false) {
         self.insights = insights
+        self.startsAtCare = startsAtCare
         _open = State(initialValue: open ?? Set(insights.worthALook.prefix(1)))
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.md) {
-                    facts.cardStyle()
-                    topics
-                    FlowHelpCard().cardStyle()
-                    textCard(FlowGuideContent.cannotTellTitle, FlowGuideContent.cannotTell)
-                    textCard(FlowGuideContent.appliesTitle, FlowGuideContent.applies)
-                    Text(FlowGuideContent.footer)
-                        .font(DS.Font.caption)
-                        .foregroundColor(DS.Color.secondaryText)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                        facts.cardStyle()
+                        topics
+                        FlowHelpCard().cardStyle().id(Self.careID)
+                        textCard(FlowGuideContent.cannotTellTitle, FlowGuideContent.cannotTell)
+                        textCard(FlowGuideContent.appliesTitle, FlowGuideContent.applies)
+                        Text(FlowGuideContent.footer)
+                            .font(DS.Font.caption)
+                            .foregroundColor(DS.Color.secondaryText)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .padding(DS.Spacing.md)
                 }
-                .padding(DS.Spacing.md)
+                .onAppear { if startsAtCare { proxy.scrollTo(Self.careID, anchor: .top) } }
             }
             .themedPage()
             .navigationTitle(FlowGuideContent.title)
@@ -209,9 +74,9 @@ struct FlowDetailView: View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             if insights.hasEnough {
                 header(count == 1 ? "From your last cycle" : "From your last \(count) cycles")
-                fact("drop.fill", "Heavy in \(insights.heavyCycles) of \(count)", daysText(insights.heavyDays, "Heavy"), [.heavy])
+                fact("moon.fill", "Heavy in \(insights.heavyCycles) of \(count)", daysText(insights.heavyDays, "Heavy"), [.heavy])
                 Divider()
-                fact("drop", "Light in \(insights.lightCycles) of \(count)", daysText(insights.lightDays, "Light"), [.light])
+                fact("moon", "Light in \(insights.lightCycles) of \(count)", daysText(insights.lightDays, "Light"), [.light])
                 Divider()
                 fact("calendar", insights.lengthText,
                      insights.mayHaveSkippedLogging ? insights.sentence(for: .long) : "From one period start to the next", [.long, .short])

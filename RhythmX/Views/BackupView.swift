@@ -289,16 +289,7 @@ final class BackupViewModel: ObservableObject {
     /// Lock Screen privacy, which a Replace restore may have changed).
     private func rescheduleNotifications() {
         NotificationScheduler.scheduleCheckIns(weekly: settings.weeklyCheckIn)
-        guard settings.notificationsEnabled else {
-            NotificationScheduler.cancelAllCycleReminders()
-            return
-        }
-        guard let predicted = CyclePredictionService.predictedStartDate(from: archived.cycleBlocks) else { return }
-        NotificationScheduler.scheduleCycleReminders(
-            for: predicted,
-            dayBefore: settings.notifyDayBefore,
-            dayOf: settings.notifyDayOf
-        )
+        NotificationScheduler.updateCycleReminders(events: events, archived: archived, settings: settings)
     }
 
     // MARK: Messages

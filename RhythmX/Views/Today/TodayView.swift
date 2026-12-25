@@ -125,7 +125,14 @@ struct TodayView: View {
                     }
 
                     if mode != .menopause {
-                        basalTempCard
+                        let history = CycleHistory.make(events: myEvents.events, archivedBlocks: archivedDataStore.archivedBlocks)
+                        let cards = PhaseNow.cards(history: history, overview: CycleOverview.make(
+                            history: history, events: myEvents.events, snapshot: snapshot, mode: mode, today: today))
+                        if !cards.isEmpty {
+                            PhaseNowCards(cards: cards, onOpen: open)
+                                .padding(.top, DS.Spacing.lg)
+                        }
+                        basalTempCard(previous: history.cycles.last, expectedLength: snapshot.cycleLength)
                             .padding(.horizontal, DS.Spacing.md)
                             .padding(.top, DS.Spacing.lg)
                     }
@@ -190,27 +197,27 @@ struct TodayView: View {
 
     // MARK: - Basal temperature
 
-    private var basalTempCard: some View {
+    private func basalTempCard(previous: CycleHistory.Cycle?, expectedLength: Int?) -> some View {
         let planning = PlanningInsights.make(events: myEvents.cycleEvents, overrides: fertileStore.overrides, today: today,
                                              importedTemperatures: healthSync.importedTemperatures)
         // Health readings go in unfiltered too, so they still show before any cycle is logged.
         let graph = BasalTempGraph.make(events: myEvents.cycleEvents,
                                         temperatures: healthSync.importedTemperatures + planning.temperatures,
-                                        today: today)
+                                        today: today, previousCycle: previous, expectedLength: expectedLength)
         let healthDays = Set(healthSync.importedTemperatures.map { Calendar.current.startOfDay(for: $0.date) })
         return BasalTempCard(graph: graph,
                              likelyOvulation: planning.likelyOvulation,
                              includesHealth: graph.readings.contains { healthDays.contains($0.date) }) {
             tagForm = TagFormRoute(category: .basalTemp)
         }
-        .cardStyle()
+        .auraCard()
     }
 
     // MARK: - Header
 
     private func header(snapshot: PhaseWidgetSnapshot) -> some View {
         HStack(spacing: DS.Spacing.sm) {
-            phaseMoons(active: mode == .menopause ? nil : snapshot.phase)
+            PhaseMoonsRow(active: mode == .menopause ? nil : snapshot.phase)
             Text("\(today.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(LunarPhase.of(today).name)")
                 .font(.footnote.weight(.semibold))
                 .foregroundColor(DS.Color.secondaryText)
@@ -227,18 +234,6 @@ struct TodayView: View {
             .accessibilityLabel("Share RhythmX")
             .accessibilityHint("Opens the Share screen")
         }
-    }
-
-    /// The four phase moons, the current one lit (as on the launch screen).
-    private func phaseMoons(active: Event.EventType?) -> some View {
-        HStack(spacing: 4) {
-            ForEach(Event.EventType.allCases) { phase in
-                MoonPhaseView(phase: phase.moonPhase, color: phase.defaultPhaseColor, isActive: phase == active, size: 16)
-                    .opacity(active == nil || phase == active ? 1 : 0.6)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(active.map { "Current phase: \($0.displayName)" } ?? "No current phase")
     }
 
     // MARK: - Mood line
@@ -317,7 +312,7 @@ struct TodayView: View {
             if tile.kind == .logPrompt {
                 tagForm = TagFormRoute(category: mode == .cycle ? nil : mode.mainCategory)
             } else {
-                detail = detailModel(for: tile, context: context)
+                detail = detailModel(for: tile, facts: facts, hotFlashWeeks: context.hotFlashWeeks)
             }
         } label: {
             DailyInsightTileView(tile: tile, context: context, stacked: stacked)
@@ -326,20 +321,39 @@ struct TodayView: View {
         .rhythmZoomSource(id: tile.id, in: tileZoom)
     }
 
-    /// The pull-up's content for a tile, from the same stores the tile was written from.
-    private func detailModel(for tile: DailyInsightTile, context: DailyInsightTileContext) -> DailyInsightDetailModel {
-        let facts = InsightFacts.make(events: myEvents.events, archivedBlocks: archivedDataStore.archivedBlocks,
-                                      mode: mode, today: today, fertileOverrides: fertileStore.overrides,
-                                      sleepSummary: healthSync.importedSleep)
-        return Self.detailModel(tile: tile, mode: mode, events: myEvents.events,
-                                archivedBlocks: archivedDataStore.archivedBlocks, insights: insights,
-                                facts: facts, snapshot: snapshot, hotFlashWeeks: context.hotFlashWeeks,
-                                sharerName: appSettings.sharerName, today: today)
+    /// The facts of the day, from the same stores the tiles were written from.
+    private var facts: InsightFacts {
+        InsightFacts.make(events: myEvents.events, archivedBlocks: archivedDataStore.archivedBlocks,
+                          mode: mode, today: today, fertileOverrides: fertileStore.overrides,
+                          sleepSummary: healthSync.importedSleep)
+    }
+
+    private func detailModel(for tile: DailyInsightTile, facts: InsightFacts, hotFlashWeeks: [Int] = []) -> DailyInsightDetailModel {
+        Self.detailModel(tile: tile, mode: mode, events: myEvents.events,
+                         archivedBlocks: archivedDataStore.archivedBlocks, insights: insights,
+                         facts: facts, snapshot: snapshot, hotFlashWeeks: hotFlashWeeks,
+                         sharerName: appSettings.sharerName, today: today,
+                         sleep: appSettings.healthReadSleep ? healthSync.importedSleep : [:])
+    }
+
+    /// The link on a "Your phase now" card.
+    private func open(_ destination: PhaseNow.Destination) {
+        let facts = facts
+        switch destination {
+        case .cycle:
+            detail = TemplateInsightWriter.cycleDay(facts).map { detailModel(for: $0, facts: facts) }
+        case .hormone(let hormone):
+            guard let tile = TemplateInsightWriter.possibleToday(facts) else { return }
+            var model = detailModel(for: tile, facts: facts)
+            model.highlight = hormone
+            detail = model
+        }
     }
 
     static func detailModel(tile: DailyInsightTile, mode: TrackingMode, events: [Event], archivedBlocks: [ArchivedDataBlock],
                             insights: DailyInsights?, facts: InsightFacts, snapshot: PhaseWidgetSnapshot,
-                            hotFlashWeeks: [Int], sharerName: String, today: Date) -> DailyInsightDetailModel {
+                            hotFlashWeeks: [Int], sharerName: String, today: Date,
+                            sleep: [Date: TimeInterval] = [:]) -> DailyInsightDetailModel {
         let phase = mode == .menopause ? nil : snapshot.phase
         let cycleBlocks = archivedBlocks.filter { $0.effectiveMode != .menopause }
         let modeEvents = events.filter { ($0.effectiveMode == .menopause) == (mode == .menopause) }
@@ -352,9 +366,16 @@ struct TodayView: View {
             .flatMap { TagLibrary.isRetired(raw: $0.tag) ? nil : TagFormLogic.pick(fromRaw: $0.tag) }
         let loggedToday = Set(modeEvents.filter { Calendar.current.isDate($0.date, inSameDayAs: today) }
             .flatMap { TagParser.split($0.tags) })
-        let showsHistory = mode != .menopause && (tile.kind == .energy || tile.kind == .possibleToday)
+        let showsHistory = mode != .menopause && [.cycleDay, .energy, .possibleToday].contains(tile.kind)
         let history = showsHistory ? CycleHistory.make(events: events, archivedBlocks: archivedBlocks) : nil
-        let leading = (tile.kind == .energy ? EnergyHistory.picks(for: phase) : TagFormLogic.headlineSymptoms(for: phase))
+        var symptoms = TagFormLogic.headlineSymptoms(for: phase)
+        var tile = tile
+        if tile.kind == .possibleToday, let history, let phase {
+            // Her own logs lead: the headline, the chips and the main button name the same symptom.
+            tile.body = history.possibleLine(symptoms, in: phase) ?? tile.body
+            symptoms = history.ranked(symptoms, in: phase)
+        }
+        let leading = (tile.kind == .energy ? EnergyHistory.picks(for: phase) : symptoms)
             .filter { TagLibrary.equivalent($0.raw).isDisjoint(with: loggedToday) }
         let cards = ShareCardModel.cards(for: ShareCardInput(
             mode: mode, insights: insights ?? TemplateInsightWriter().insights(for: facts), facts: facts,
@@ -363,9 +384,18 @@ struct TodayView: View {
             tile: tile, mode: mode, phase: phase, cycleDay: snapshot.cycleDay,
             cycleLength: snapshot.cycleLength ?? snapshot.averageCycleLength ?? 28, hotFlashWeeks: hotFlashWeeks,
             choices: choices, patternPick: patternPick, leadingPicks: leading, shareKinds: Set(cards.map(\.kind)))
-        return DailyInsightDetailModel(tile: tile, content: content, facts: facts, mode: mode, phase: phase,
-                                       today: today, shareCard: cards.first { $0.kind == content.shareKind },
-                                       history: history, flow: history.map { FlowInsights.make(history: $0, events: events) })
+        var model = DailyInsightDetailModel(tile: tile, content: content, facts: facts, mode: mode, phase: phase,
+                                            today: today, shareCard: cards.first { $0.kind == content.shareKind }, history: history)
+        if let history, let day = snapshot.cycleDay {
+            if tile.kind == .cycleDay {
+                model.flow = FlowInsights.make(history: history, events: events)
+                model.overview = CycleOverview.make(history: history, events: events, snapshot: snapshot, mode: mode, today: today)
+            } else if tile.kind == .energy {
+                model.energy = EnergyStory.make(history: history, cycleDay: day,
+                                                cycleLength: snapshot.cycleLength ?? snapshot.averageCycleLength ?? day, sleep: sleep, today: today)
+            }
+        }
+        return model
     }
 
     /// Today's skin logs (legacy acne as Face/Acne), for the skin card's face map below the minimum.

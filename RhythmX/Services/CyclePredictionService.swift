@@ -36,9 +36,21 @@ struct CyclePredictionService {
         return Calendar.current.date(byAdding: .day, value: avgLength, to: lastStart)
     }
 
-    static func daysUntilPrediction(from archives: [ArchivedDataBlock]) -> Int? {
-        guard let predicted = predictedStartDate(from: archives) else { return nil }
-        let days = Calendar.current.dateComponents([.day], from: Date().startOfDay, to: predicted.startOfDay).day
-        return days
+    /// The next period estimate every screen and reminder uses: the running cycle's start plus its length, and only
+    /// with no running cycle the finished ones. Finished cycles alone point at a period that has already started.
+    static func nextPeriodStart(events: [Event], archivedBlocks: [ArchivedDataBlock], calendar: Calendar = .current) -> Date? {
+        // Late-day carriers never stretch the current cycle (`InsightsViewModel.cycleStats`).
+        let dates = events.filter { $0.effectiveMode != .menopause && !$0.isLateCarrier }.map { calendar.startOfDay(for: $0.date) }
+        if let first = dates.min(), let last = dates.max() {
+            let span = (calendar.dateComponents([.day], from: first, to: last).day ?? 0) + 1
+            return calendar.date(byAdding: .day, value: span, to: first)
+        }
+        return predictedStartDate(from: archivedBlocks).map { calendar.startOfDay(for: $0) }
+    }
+
+    /// Days from `today` to the next period estimate; negative once it has passed.
+    static func daysUntilNextPeriod(events: [Event], archivedBlocks: [ArchivedDataBlock], today: Date = Date()) -> Int? {
+        nextPeriodStart(events: events, archivedBlocks: archivedBlocks)
+            .flatMap { Calendar.current.dateComponents([.day], from: today.startOfDay, to: $0).day }
     }
 }

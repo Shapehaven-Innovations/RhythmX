@@ -161,7 +161,7 @@ final class FlowInsightsTests: XCTestCase {
         let result = insights([39, 45, 26], tags: tags)
         XCTAssertTrue(result.rangesDoNotApply)
         XCTAssertEqual(result.worthALook, [.heavy])
-        XCTAssertFalse(result.longSummary.localizedCaseInsensitiveContains("birth control"))
+        XCTAssertFalse(result.summary.localizedCaseInsensitiveContains("birth control"))
     }
 
     // MARK: Too little
@@ -176,7 +176,7 @@ final class FlowInsightsTests: XCTestCase {
 
     func testNothingSaysHowLongAPeriodLasted() {
         let samples = [insights([28, 28, 28]), insights([39, 45, 26]), insights([23, 23, 95])]
-        for text in samples.flatMap({ [$0.summary, $0.longSummary] }) {
+        for text in samples.map(\.summary) {
             XCTAssertFalse(text.localizedCaseInsensitiveContains("period lasted"))
             XCTAssertFalse(text.contains("5 days."))
         }
@@ -194,10 +194,42 @@ final class FlowInsightsTests: XCTestCase {
         ])
         let history = CycleHistory.make(events: made.events, archivedBlocks: made.blocks)
         XCTAssertEqual(history.hits(for: mood, in: .luteal), [true, false, true, false])
-        XCTAssertEqual(CycleHistory.hitsText(history.hits(for: mood, in: .luteal)), "2 of your last 4 cycles")
+        XCTAssertEqual(history.hits(for: mood, in: .luteal).filter { $0 }.count, 2)
         XCTAssertEqual(history.dayCount(for: fatigue, in: .luteal), 2)
         XCTAssertEqual(history.dayCount(for: fatigue, in: .menstrual), 1, "the running cycle does not count")
-        XCTAssertEqual(CycleHistory.make(events: [], archivedBlocks: []).cyclesNeeded, 3)
+    }
+
+    func testLoggedDaysKeepTheirPlaceInThePhaseWhenCyclesDifferInLength() {
+        let mood = TagPick(category: .mood, value: "Mood Swings")
+        let made = data([40, 24, 28], tags: [
+            Tag(cycle: 0, day: 3, raw: mood.raw), Tag(cycle: 0, day: 28, raw: mood.raw),
+            Tag(cycle: 1, day: 24, raw: mood.raw), Tag(cycle: 2, day: 17, raw: mood.raw), Tag(cycle: 3, day: 9, raw: mood.raw),
+        ])
+        let history = CycleHistory.make(events: made.events, archivedBlocks: made.blocks)
+        // Day 28 of 40 is halfway through its luteal phase; day 24 of 24 is the last day. The running cycle is left out.
+        XCTAssertEqual(history.days(for: mood, inCycleOf: 28), [3, 17, 22, 28])
+        XCTAssertEqual(history.days(for: mood, inCycleOf: 40).last, 40)
+        XCTAssertEqual(history.days(for: EnergyHistory.fatigue, inCycleOf: 28), [])
+    }
+
+    func testPossibleTodayLeadsWithTheSymptomLoggedInTheMostCycles() throws {
+        let picks = TagFormLogic.headlineSymptoms(for: .luteal)
+        let last = try XCTUnwrap(picks.last)
+        let made = data([28, 28, 28], tags: [
+            Tag(cycle: 0, day: 24, raw: last.raw), Tag(cycle: 1, day: 24, raw: last.raw), Tag(cycle: 2, day: 24, raw: picks[0].raw),
+        ])
+        let history = CycleHistory.make(events: made.events, archivedBlocks: made.blocks)
+        XCTAssertEqual(history.ranked(picks, in: .luteal), [last, picks[0], picks[1]])
+        XCTAssertEqual(history.possibleLine(picks, in: .luteal), "You logged \(last.value) in this phase in 2 of your last 3 cycles.")
+        XCTAssertNil(history.possibleLine(picks, in: .menstrual), "nothing logged in that phase")
+
+        let every = data([28, 28, 28], tags: (0..<3).map { Tag(cycle: $0, day: 20, raw: last.raw) })
+        XCTAssertEqual(CycleHistory.make(events: every.events, archivedBlocks: every.blocks).possibleLine(picks, in: .luteal),
+                       "You logged \(last.value) in this phase in all of your last 3 cycles.")
+        let two = data([28, 28], tags: [Tag(cycle: 0, day: 24, raw: last.raw)])
+        let short = CycleHistory.make(events: two.events, archivedBlocks: two.blocks)
+        XCTAssertNil(short.possibleLine(picks, in: .luteal))
+        XCTAssertEqual(short.ranked(picks, in: .luteal), picks)
     }
 
     func testHistoryCountsTheSameFeelingUnderEveryTagName() {
@@ -214,7 +246,7 @@ final class FlowInsightsTests: XCTestCase {
         XCTAssertEqual(hits("Food Cravings", .luteal), [true, false, false], "thirst is not a craving")
         XCTAssertEqual(hits("Bloating", .menstrual), [true, false, false])
         XCTAssertEqual(hits("Cramps", .menstrual), [false, true, false])
-        XCTAssertEqual(hits("Higher Libido", .follicular), [false, false, true])
+        XCTAssertEqual(hits("Higher Libido", .follicular), [false, false, false], "intimacy tags stay private")
         XCTAssertEqual(EnergyHistory.counts(history: history, phase: .luteal).line,
                        "You logged low energy on 2 days and high energy on 1 day in this phase, over your last 3 cycles.")
         XCTAssertEqual(EnergyHistory.counts(history: history, phase: .follicular).line,

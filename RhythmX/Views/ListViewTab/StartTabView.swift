@@ -140,16 +140,16 @@ struct StartTabView: View {
                 quickLogRoute = nil
             })
         }
-        // Fertile window, weekly check-in and Daily insights follow the data: rescheduled on launch, when
-        // events or the manual fertile days change, and when the mode changes. A logged tag also writes the
-        // next Daily insights note (debounced here, then off the main actor). Period reminders are rescheduled
-        // by the archive action and Settings, as before.
+        // Period, fertile window, weekly check-in and Daily insights follow the data: rescheduled on launch, when
+        // events, Past cycles or the manual fertile days change, and when the mode changes. A logged tag also writes the
+        // next Daily insights note (debounced here, then off the main actor).
         .task { rescheduleReminders() }
         .asksForReview(isBlocked: persistenceErrorMessage != nil)
         .onReceive(myEvents.$events.dropFirst().debounce(for: .seconds(1), scheduler: RunLoop.main)) { _ in
             rescheduleReminders()
             if appSettings.dailyInsightsOn { DailyInsightsCoordinator.shared.update(write: true) }
         }
+        .onReceive(archivedDataStore.$archivedBlocks.dropFirst().debounce(for: .seconds(1), scheduler: RunLoop.main)) { _ in rescheduleReminders() }
         .onReceive(fertileStore.$overrides.dropFirst()) { _ in rescheduleReminders() }
         .onChange(of: appSettings.trackingMode) { _, _ in
             refreshAuraPhase()
@@ -188,6 +188,8 @@ struct StartTabView: View {
 
     private func rescheduleReminders() {
         NotificationScheduler.rescheduleAll(events: myEvents.events, overrides: fertileStore.overrides, settings: appSettings)
+        // After Log Period the reminders follow the new cycle, not the one that just ended.
+        NotificationScheduler.updateCycleReminders(events: myEvents, archived: archivedDataStore, settings: appSettings)
     }
 }
 

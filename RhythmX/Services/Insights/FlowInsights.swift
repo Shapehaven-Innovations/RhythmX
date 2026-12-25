@@ -139,12 +139,6 @@ struct FlowInsights: Equatable {
         return "\(lengthText) from one period start to the next."
     }
 
-    /// The fuller card's text: up to two topics.
-    var longSummary: String {
-        guard hasEnough, !worthALook.isEmpty else { return summary }
-        return worthALook.prefix(2).map(sentence(for:)).joined(separator: " ")
-    }
-
     /// "24 to 34 days", or "28 days" when every cycle was the same.
     var lengthText: String {
         guard let shortest, let longest else { return "" }

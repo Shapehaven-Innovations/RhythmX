@@ -30,6 +30,19 @@ enum PatternSummaryError: Error, LocalizedError {
     }
 }
 
+/// The system model for plain text answers, checked at runtime: iOS 26 or later with Apple Intelligence on and ready.
+enum OnDeviceModel {
+    static var isAvailable: Bool {
+        if #available(iOS 26.0, *), case .available = SystemLanguageModel.default.availability { return true }
+        return false
+    }
+
+    static func respond(instructions: String, prompt: String) async throws -> String {
+        guard #available(iOS 26.0, *) else { throw PatternSummaryError.unavailable }
+        return try await LanguageModelSession(instructions: instructions).respond(to: prompt).content
+    }
+}
+
 struct PatternSummaryProvider: PatternSummarizing {
     static let onDeviceLabel = "Summary written on this device"
     static let disclaimer = "Not medical advice"
@@ -49,17 +62,8 @@ struct PatternSummaryProvider: PatternSummarizing {
 
     init(availability: (() -> Bool)? = nil,
          generate: ((_ instructions: String, _ prompt: String) async throws -> String)? = nil) {
-        self.availability = availability ?? {
-            if #available(iOS 26.0, *) {
-                if case .available = SystemLanguageModel.default.availability { return true }
-            }
-            return false
-        }
-        self.generate = generate ?? { instructions, prompt in
-            guard #available(iOS 26.0, *) else { throw PatternSummaryError.unavailable }
-            let session = LanguageModelSession(instructions: instructions)
-            return try await session.respond(to: prompt).content
-        }
+        self.availability = availability ?? { OnDeviceModel.isAvailable }
+        self.generate = generate ?? OnDeviceModel.respond
     }
 
     /// The whole prompt: finding sentences with their evidence, then the optional question. Nothing else.

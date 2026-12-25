@@ -1,5 +1,5 @@
 //  HormoneCurve.swift
-//  The "Where you are" chart in a daily insight: typical estrogen, progesterone and LH curves across a cycle,
+//  The "Where you are" chart in a daily insight: typical estrogen, progesterone, LH and FSH curves across a cycle,
 //  with a marker at today. A textbook-style pattern, never measured from the person's body and never medical
 //  advice; the chart says "Typical pattern, estimates only". Pure and deterministic.
 //
@@ -11,20 +11,45 @@ import Foundation
 
 enum HormoneCurve {
     enum Hormone: CaseIterable {
-        case estrogen, progesterone, lh
+        /// In the order Possible today lists them.
+        case progesterone, estrogen, lh, fsh
+
+        var name: String {
+            switch self {
+            case .progesterone: return "Progesterone"
+            case .estrogen:     return "Estrogen"
+            case .lh:           return "LH"
+            case .fsh:          return "FSH"
+            }
+        }
+
+        /// What it does, in plain words. Checked 2026-12-25 against Cleveland Clinic (10132-menstrual-cycle).
+        var meaning: String {
+            switch self {
+            case .progesterone: return "Made after ovulation. It gets the lining of the uterus ready for a pregnancy."
+            case .estrogen:     return "Builds the lining of the uterus. It rises before ovulation."
+            case .lh:           return "Short for luteinizing hormone. A sharp rise tells the ovary to release an egg."
+            case .fsh:          return "Short for follicle-stimulating hormone. It helps the egg sacs in the ovary grow."
+            }
+        }
     }
+
+    static let typicalNote = "Typical pattern, not your levels. Each line has its own scale."
+    static let meaningSource = "Source: Cleveland Clinic"
 
     struct Sample: Equatable {
         let day: Double
         let estrogen: Double
         let progesterone: Double
         let lh: Double
+        let fsh: Double
 
         func value(_ hormone: Hormone) -> Double {
             switch hormone {
             case .estrogen:     return estrogen
             case .progesterone: return progesterone
             case .lh:           return lh
+            case .fsh:          return fsh
             }
         }
     }
@@ -65,6 +90,9 @@ enum HormoneCurve {
         case .estrogen:     value = 16 + 40 * bump(d, center: 13, width: 2.6) + 18 * bump(d, center: 21, width: 3.5)
         case .progesterone: value = 6 + 70 * bump(d, center: 21, width: 3.6)
         case .lh:           value = 4 + 92 * bump(d, center: 13.6, width: 0.9)
+        case .fsh:
+            value = 12 + 16 * bump(d, center: 3, width: 3.2) + 34 * bump(d, center: 13.6, width: 1.1)
+                + 14 * bump(d, center: 29, width: 2.2)
         }
         return min(max(value, 0), 100)
     }
@@ -78,7 +106,8 @@ enum HormoneCurve {
             return Sample(day: day,
                           estrogen: level(.estrogen, day: day, length: length),
                           progesterone: level(.progesterone, day: day, length: length),
-                          lh: level(.lh, day: day, length: length))
+                          lh: level(.lh, day: day, length: length),
+                          fsh: level(.fsh, day: day, length: length))
         }
     }
 
@@ -107,6 +136,7 @@ enum HormoneCurve {
         case ..<13:  state = "estrogen is usually rising."
         case ..<17:  state = "LH and estrogen usually peak around now."
         case ..<21:  state = "progesterone is usually rising."
+        case ..<24:  state = "progesterone is usually high."
         default:     state = "progesterone is usually falling."
         }
         return "Typical pattern, estimates only. Day \(marker.day) of \(clampedLength(length)): \(state)"
