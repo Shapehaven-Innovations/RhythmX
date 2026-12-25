@@ -149,4 +149,15 @@ final class CalendarMonthModelTests: XCTestCase {
         let past = block(CycleGenerator.events(startDate: october(1), cycleLength: 28))
         XCTAssertNil(CalendarPhaseLookup.calendarPhases(events: [], archivedBlocks: [past], today: october(40))[october(30)])
     }
+
+    /// An unlogged period, a deleted Past cycle or time in Menopause mode is not a late period.
+    func testAGapTooLongForOneCycleStaysEmpty() {
+        let past = block(CycleGenerator.events(startDate: october(1), cycleLength: 28))
+        let running = CycleGenerator.events(startDate: october(57), cycleLength: 28)
+        let phases = CalendarPhaseLookup.calendarPhases(events: running, archivedBlocks: [past], today: october(60))
+        XCTAssertEqual(phases[october(28)], .luteal)
+        XCTAssertNil(phases[october(29)])
+        XCTAssertNil(phases[october(56)])
+        XCTAssertEqual(phases[october(57)], .menstrual)
+    }
 }

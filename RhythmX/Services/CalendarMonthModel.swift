@@ -71,7 +71,8 @@ enum CalendarPhaseLookup {
     }
 
     /// What the calendar paints: the running and the finished cycles, with late days up to `today` or the next
-    /// period start as luteal. Tag-only blocks left by a corrected or removed period paint nothing.
+    /// period start as luteal. A gap too long for one cycle (an unlogged period, a deleted cycle, time in Menopause
+    /// mode) stays empty. Tag-only blocks left by a corrected or removed period paint nothing.
     static func calendarPhases(events: [Event], archivedBlocks: [ArchivedDataBlock], today: Date,
                                calendar: Calendar = .current) -> [Date: Event.EventType] {
         let finished = archivedBlocks.filter(\.isCycle)
@@ -87,10 +88,15 @@ enum CalendarPhaseLookup {
             }
             .sorted { $0.start < $1.start }
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: today)) ?? today
+        let lengths = Set(CycleLength.plausible(zip(cycles, cycles.dropFirst()).compactMap {
+            calendar.dateComponents([.day], from: $0.start, to: $1.start).day
+        }))
         for (index, cycle) in cycles.enumerated() {
             let isLatest = index == cycles.count - 1
             // Without a running cycle the newest finished one is over; it has no late days.
             if isLatest, dates(events, { $0.eventType == .menstrual }).isEmpty { continue }
+            if !isLatest, let length = calendar.dateComponents([.day], from: cycle.start, to: cycles[index + 1].start).day,
+               !lengths.contains(length) { continue }
             let end = isLatest ? tomorrow : cycles[index + 1].start
             for offset in 1...Event.maxLateDays {
                 guard let day = calendar.date(byAdding: .day, value: offset, to: cycle.last), day < end else { break }

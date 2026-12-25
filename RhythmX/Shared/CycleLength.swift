@@ -33,12 +33,15 @@ enum CycleLength {
         return zip(sorted, sorted.dropFirst()).compactMap { calendar.dateComponents([.day], from: $0, to: $1).day }
     }
 
-    /// The lengths that say something about her: no start logged by mistake, no unlogged period, the newest six.
-    static func usable(_ lengths: [Int]) -> [Int] {
-        let plausible = lengths.filter { $0 >= CyclePredictionService.minimumCycleLength && $0 <= longest }
-        guard plausible.count >= enough else { return plausible.filter { $0 <= longestFromFew } }
-        let limit = 1.7 * median(plausible)
-        return Array(plausible.filter { Double($0) < limit }.suffix(newest))
+    /// The lengths that say something about her, the newest six of `plausible`.
+    static func usable(_ lengths: [Int]) -> [Int] { Array(plausible(lengths).suffix(newest)) }
+
+    /// `lengths` without a start logged by mistake or a stretch that holds an unlogged period.
+    static func plausible(_ lengths: [Int]) -> [Int] {
+        let inRange = lengths.filter { $0 >= CyclePredictionService.minimumCycleLength && $0 <= longest }
+        guard inRange.count >= enough else { return inRange.filter { $0 <= longestFromFew } }
+        let limit = 1.7 * median(inRange)
+        return inRange.filter { Double($0) < limit }
     }
 
     /// Her usual cycle length: the median, or with one or two cycles their average with a typical one. Nil with none.

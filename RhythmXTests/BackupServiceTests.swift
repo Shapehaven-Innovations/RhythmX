@@ -139,6 +139,24 @@ final class BackupServiceTests: XCTestCase {
     /// A same-day event that is already on the phone is not skipped outright: the tags the file has for that
     /// day are merged in. One-per-day tags are not doubled; a repeatable tag keeps the higher count of the two
     /// (multiset union), so merging the same file twice does not inflate "Hot Flashes".
+    /// The same cycle, saved by an earlier version with ovulation on days 14 to 16 and other ids.
+    func testMergingAnOlderLayoutOfTheSameCycleDoublesNothing() {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: Date())
+        let store = EventStore(preview: true)
+        store.events = CycleGenerator.events(startDate: start, cycleLength: 35)
+        store.events[15].tags = "Mood:Calm"
+        let old = (1...35).map { n in
+            Event(eventType: n <= 5 ? .menstrual : n <= 13 ? .follicular : n <= 16 ? .ovulation : .luteal,
+                  date: calendar.date(byAdding: .day, value: n - 1, to: start)!, note: "",
+                  tags: n == 16 ? "Mood:Calm, Symptom:Cramps" : "")
+        }
+        let counts = store.merge(old)
+        XCTAssertEqual(counts, .init(added: 0, updated: 1))
+        XCTAssertEqual(store.events.count, 35)
+        XCTAssertEqual(store.events[15].tags, "Mood:Calm, Symptom:Cramps")
+    }
+
     func testMergeUnionsTagsOnSameDayTypeAndMode() throws {
         let hf = "Menopause:Hot Flashes", sleep = "Menopause:Poor Sleep", fog = "Menopause:Brain Fog"
         events.add(Event(id: "m1", eventType: .follicular, date: base, note: "", tags: "\(hf), \(hf), \(sleep)", mode: .menopause))

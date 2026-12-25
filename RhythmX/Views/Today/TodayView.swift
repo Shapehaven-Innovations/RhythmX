@@ -57,6 +57,8 @@ struct TodayView: View {
         let perWeek = menopause.hotFlashesPerWeek
         let hero = TodayHero.make(mode: mode, snapshot: snapshot,
                                   fertileDays: FertileWindow.days(events: myEvents.cycleEvents, overrides: fertileStore.overrides),
+                                  ovulation: mode == .planning ? PlanningInsights.make(
+                                      events: myEvents.cycleEvents, overrides: fertileStore.overrides, today: today).likelyOvulation : nil,
                                   hotFlashes: (perWeek.last ?? 0, perWeek.count >= 2 ? perWeek[perWeek.count - 2] : 0),
                                   today: today)
         let palette = AuraPalette.make(phase: mode == .menopause ? nil : snapshot.phase, theme: DS.Theme.current,

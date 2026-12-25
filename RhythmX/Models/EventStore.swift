@@ -120,7 +120,8 @@ class EventStore: ObservableObject {
     }
 
     /// Adds incoming events that are new. An incoming event whose id already exists, or that falls on the same
-    /// start-of-day with the same `eventType` and effective mode as an event already present, is not added;
+    /// start-of-day with the same `eventType` and effective mode as an event already present
+    /// (after the period, in the same running cycle, on the same day in any phase) is not added;
     /// instead its tags are merged into that event (`unionTags`), so a restore never drops a tag that was
     /// logged on only one side. Tag intensities are merged too, keeping the higher level for a tag on both
     /// sides. The phone's event otherwise stays as it is (date, note, id).
@@ -137,10 +138,25 @@ class EventStore: ObservableObject {
             indexByID[event.id] = index
             if indexByDayType[key(event)] == nil { indexByDayType[key(event)] = index }
         }
+        // The same running cycle on both sides: a day after the period is one day even when the two versions that
+        // saved it gave it different phases (`CycleGenerator.rephased`).
+        func periodStart(_ events: [Event]) -> Date? {
+            events.filter { $0.eventType == .menstrual && $0.effectiveMode != .menopause }.map { calendar.startOfDay(for: $0.date) }.min()
+        }
+        var indexByDay: [DayMode: Int] = [:]
+        if let start = periodStart(events), start == periodStart(incoming) {
+            for (index, event) in merged.enumerated() where event.eventType != .menstrual && event.effectiveMode != .menopause {
+                indexByDay[DayMode(day: calendar.startOfDay(for: event.date), mode: event.effectiveMode)] = index
+            }
+        }
+        func sameDay(_ event: Event) -> Int? {
+            guard event.eventType != .menstrual, event.effectiveMode != .menopause else { return nil }
+            return indexByDay[DayMode(day: calendar.startOfDay(for: event.date), mode: event.effectiveMode)]
+        }
         var added = 0
         var updatedIndices = Set<Int>()
         for event in incoming {
-            if let index = indexByID[event.id] ?? indexByDayType[key(event)] {
+            if let index = indexByID[event.id] ?? indexByDayType[key(event)] ?? sameDay(event) {
                 if let unioned = Self.unionTags(merged[index].tags, adding: event.tags) {
                     merged[index].tags = unioned
                     updatedIndices.insert(index)
@@ -192,6 +208,11 @@ class EventStore: ObservableObject {
         guard merged != target.tagIntensity else { return false }
         target.tagIntensity = merged
         return true
+    }
+
+    private struct DayMode: Hashable {
+        let day: Date
+        let mode: TrackingMode
     }
 
     private struct DayType: Hashable {

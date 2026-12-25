@@ -147,8 +147,9 @@ struct TodayHero: Equatable {
 
     /// - Parameters:
     ///   - fertileDays: `FertileWindow.days` day keys (Planning).
+    ///   - ovulation: the estimated day (`PlanningInsights.likelyOvulation`, Planning).
     ///   - hotFlashes: this week and last week (Menopause).
-    static func make(mode: TrackingMode, snapshot: PhaseWidgetSnapshot, fertileDays: Set<String> = [],
+    static func make(mode: TrackingMode, snapshot: PhaseWidgetSnapshot, fertileDays: Set<String> = [], ovulation: Date? = nil,
                      hotFlashes: (thisWeek: Int, lastWeek: Int) = (0, 0), today: Date,
                      calendar: Calendar = .current) -> TodayHero {
         if mode == .menopause {
@@ -170,7 +171,8 @@ struct TodayHero: Equatable {
         let eyebrow = snapshot.phase.map { "\($0.rawValue.capitalized) · Day \(day)" } ?? "Day \(day)"
 
         if mode == .planning, let fertile = planningHero(eyebrow: eyebrow, snapshot: snapshot,
-                                                         fertileDays: fertileDays, today: today, calendar: calendar) {
+                                                         fertile: (fertileDays, ovulation),
+                                                         today: today, calendar: calendar) {
             return fertile
         }
 
@@ -197,7 +199,7 @@ struct TodayHero: Equatable {
                          detail: snapshot.phase?.displayName, action: action, isFertilityEstimate: false)
     }
 
-    private static func planningHero(eyebrow: String, snapshot: PhaseWidgetSnapshot, fertileDays: Set<String>,
+    private static func planningHero(eyebrow: String, snapshot: PhaseWidgetSnapshot, fertile: (days: Set<String>, ovulation: Date?),
                                      today: Date, calendar: Calendar) -> TodayHero? {
         let todayStart = calendar.startOfDay(for: today)
         if snapshot.isFertileToday {
@@ -208,18 +210,18 @@ struct TodayHero: Equatable {
         }
         guard let startsIn = snapshot.fertileStartsIn,
               let start = calendar.date(byAdding: .day, value: startsIn, to: todayStart) else { return nil }
-        // The window runs from five days before ovulation to the ovulation day: best chances are the
-        // ovulation day and the day before it, where both are in the window.
+        // Best chances are the estimated ovulation day and the day before it, where both are in the window.
         var windowDays: [Date] = []
         var cursor = start
-        while fertileDays.contains(FertileWindow.dayKey(cursor, calendar: calendar)) {
+        while fertile.days.contains(FertileWindow.dayKey(cursor, calendar: calendar)) {
             windowDays.append(cursor)
             guard let next = calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
             cursor = next
         }
         var detail: String?
         if windowDays.count >= 2 {
-            let peakIndex = min(FertileWindow.daysBeforeOvulation, windowDays.count - 1)
+            let estimated = fertile.ovulation.flatMap { day in windowDays.firstIndex { calendar.isDate($0, inSameDayAs: day) } }
+            let peakIndex = max(estimated ?? min(FertileWindow.daysBeforeOvulation, windowDays.count - 1), 1)
             let a = windowDays[peakIndex - 1], b = windowDays[peakIndex]
             let sameMonth = calendar.component(.month, from: a) == calendar.component(.month, from: b)
             detail = "Best chances around \(monthDay(a, calendar: calendar)) and "

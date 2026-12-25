@@ -67,10 +67,6 @@ struct PlanningInsights: Equatable {
 
         let windowDays = FertileWindow.days(events: cycleEvents, overrides: overrides, calendar: calendar)
             .compactMap { date(fromDayKey: $0, calendar: calendar) }
-        let window: ClosedRange<Date>? = {
-            guard let first = windowDays.min(), let last = windowDays.max() else { return nil }
-            return first...last
-        }()
 
         // The current cycle is the one whose start (first day of a run of menstrual days) is the latest
         // on or before today; before any cycle has started, it is the earliest. Likely ovulation is the
@@ -93,6 +89,20 @@ struct PlanningInsights: Equatable {
         }
         let candidates = Set(inCurrentCycle.isEmpty ? ovulationDays : inCurrentCycle).sorted()
         let likely = candidates.isEmpty ? nil : candidates[candidates.count / 2]
+
+        // The run of fertile days that holds the likely ovulation: a day she added on its own elsewhere in the
+        // cycle does not stretch the window to it. Without that run, first to last.
+        let window: ClosedRange<Date>? = {
+            guard let first = windowDays.min(), let last = windowDays.max() else { return nil }
+            let days = Set(windowDays)
+            guard let likely, days.contains(likely) else { return first...last }
+            func edge(_ step: Int) -> Date {
+                var day = likely
+                while let next = calendar.date(byAdding: .day, value: step, to: day), days.contains(next) { day = next }
+                return day
+            }
+            return edge(-1)...edge(1)
+        }()
 
         let tests = cycleEvents
             .flatMap { event in

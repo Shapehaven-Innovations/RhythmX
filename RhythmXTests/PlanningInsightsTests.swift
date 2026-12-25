@@ -137,4 +137,20 @@ final class PlanningInsightsTests: XCTestCase {
         XCTAssertTrue(withPlanning.categoryLegendItems.map(\.name).contains("Planning"))
         XCTAssertTrue(InsightsViewModel.categoryNames.contains("Planning"), "the chart color scale knows the category")
     }
+
+    /// A fertile day she added on its own, away from the estimate, does not stretch the window to it.
+    func testADayAddedOnItsOwnDoesNotStretchTheWindow() {
+        let overrides = FertileOverrides(added: [FertileWindow.dayKey(day(3))])
+        let insights = PlanningInsights.make(events: cycle, overrides: overrides, today: day(1))
+        XCTAssertEqual(insights.fertileWindow, day(9)...day(16))
+    }
+
+    /// Today and Insights name the same ovulation day.
+    func testBestChancesEndOnTheLikelyOvulationDay() {
+        let ovulation = PlanningInsights.make(events: cycle, overrides: FertileOverrides(), today: day(5)).likelyOvulation
+        let hero = TodayHero.make(mode: .planning, snapshot: PhaseWidgetSnapshot.make(events: cycle, archived: [], today: day(5)),
+                                  fertileDays: FertileWindow.autoDays(events: cycle), ovulation: ovulation, today: day(5))
+        XCTAssertEqual(ovulation, day(15))
+        XCTAssertEqual(hero.detail, "Best chances around Jan 15 and 16")
+    }
 }
