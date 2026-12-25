@@ -199,6 +199,19 @@ final class TagFormLogicTests: XCTestCase {
                        ["Menopause:Hot Flashes"])
     }
 
+    func testRetiredTagsAreNoLongerOfferedButStayWhereTheyWereLogged() {
+        let today = Date()
+        let tags = "Symptom:Water Retention, Other:Mild Cramping, Symptom:Bloating"
+        let event = Event(eventType: .luteal, date: today.addingTimeInterval(-86_400), note: "", tags: tags)
+        XCTAssertEqual(TagFormLogic.recentTags(events: [event], mode: .cycle, now: today).map(\.value), ["Bloating"])
+        let choices = QuickLogCardLogic.choices(mode: .cycle, phase: .luteal, events: [event], history: ["Symptom:Water Retention"], today: today)
+        XCTAssertEqual(choices.first?.value, "Bloating")
+        XCTAssertFalse(choices.contains { TagLibrary.retiredSymptoms.contains($0.value) })
+        var logged = TagSelection()
+        logged.add(TagPick(category: .symptom, value: "Water Retention"))
+        XCTAssertTrue(TagFormLogic.rows(for: .symptom, selection: logged).contains { $0.pick.value == "Water Retention" })
+    }
+
     func testRecentIsCappedAndEmptyWithNoEvents() {
         XCTAssertTrue(TagFormLogic.recentTags(events: [], mode: .cycle, now: now).isEmpty)
         let many = (0..<20).map { Event(eventType: .luteal, date: day(-$0), note: "", tags: "Other:Tag \($0)") }

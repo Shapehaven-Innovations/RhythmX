@@ -7,7 +7,7 @@ enum TagLibrary {
         .symptom: [
             "Cramps", "Bloating", "Headache", "Fatigue", "Back Pain",
             "Nausea", "Breast Tenderness", "Pelvic Pain", "Spotting",
-            "Poor Sleep", "Water Retention", "Hot Flashes", "Night Sweats", "Mild Cramping", "Flow"
+            "Poor Sleep", "Hot Flashes", "Night Sweats", "Flow"
         ],
         .mood: [
             "Irritable", "Anxious", "Happy", "Low Energy", "Focused",
@@ -70,6 +70,15 @@ enum TagLibrary {
 
     /// Tags that were listed under Other before they moved to Symptom. Stored `Other:` strings are kept.
     static let movedFromOther = ["Poor Sleep", "Water Retention", "Hot Flashes", "Night Sweats", "Mild Cramping"]
+
+    /// Symptom tags no longer offered: Water Retention repeated Bloating, Mild Cramping repeated Cramps (which has a
+    /// level). Days logged with them keep them, and counts still read them.
+    static let retiredSymptoms = ["Water Retention", "Mild Cramping"]
+
+    /// True for a stored retired tag, under Symptom or its older Other name. It is shown where it was logged, never offered.
+    static func isRetired(raw: String) -> Bool {
+        retiredSymptoms.contains { equivalent("Symptom:\($0)").contains(raw.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
 
     /// Raw tags that mean the same event. Intimacy:Sex and Planning:Intercourse are one sex day.
     static func equivalent(_ raw: String) -> Set<String> {

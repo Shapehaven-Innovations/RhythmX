@@ -28,7 +28,6 @@ struct TodayView: View {
     @State private var detail: DailyInsightDetailModel?
     /// "Log a Tag" in the pull-up: Add Tag opens once the sheet has gone.
     @State private var addTagAfterDetail = false
-    @State private var showAllInsights = false
     @State private var showShare = false
     @State private var showLogPeriod = false
     @State private var periodLogged = 0
@@ -175,9 +174,6 @@ struct TodayView: View {
             }
             .rhythmZoomTransition(sourceID: model.tile.id, in: tileZoom)
         }
-        .sheet(isPresented: $showAllInsights) {
-            if let insights { DailyInsightsListView(insights: insights) }
-        }
         // The first day, the length and the consequence live in the shared sheet (also opened from Cycles).
         .sheet(isPresented: $showLogPeriod) {
             LogPeriodSheet(now: now) { periodLogged += 1 }
@@ -277,20 +273,11 @@ struct TodayView: View {
             hotFlashWeeks: weeks,
             sleepHours: SleepInsights.make(summary: healthSync.importedSleep, today: today).averageHours)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("My daily insights")
-                    .font(.title2.weight(.semibold))
-                    .foregroundColor(DS.Color.primaryText)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                if !tiles.isEmpty {
-                    Button("See all") { showAllInsights = true }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(DS.Color.accent)
-                        .frame(minHeight: 44)
-                }
-            }
-            .padding(.horizontal, DS.Spacing.md)
+            Text("My daily insights")
+                .font(.title2.weight(.semibold))
+                .foregroundColor(DS.Color.primaryText)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, DS.Spacing.md)
 
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(spacing: 10) {
@@ -362,7 +349,7 @@ struct TodayView: View {
                                                 today: today, limit: InsightDetailContent.maxChips)
         let patternPick = PatternFinder.allFindings(events: modeEvents, archivedBlocks: modeBlocks, mode: mode, today: today, calendar: .current)
             .first { InsightFacts.isSurfaceable(raw: $0.tag) }
-            .map { TagFormLogic.pick(fromRaw: $0.tag) }
+            .flatMap { TagLibrary.isRetired(raw: $0.tag) ? nil : TagFormLogic.pick(fromRaw: $0.tag) }
         let loggedToday = Set(modeEvents.filter { Calendar.current.isDate($0.date, inSameDayAs: today) }
             .flatMap { TagParser.split($0.tags) })
         let showsHistory = mode != .menopause && (tile.kind == .energy || tile.kind == .possibleToday)

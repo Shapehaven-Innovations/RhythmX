@@ -458,6 +458,14 @@ final class TodayHomeTests: XCTestCase {
         current[tagged].tags = "Mood:Tired"
         let plan = PeriodStartPlan.moveStart(events: current, blocks: [], start: today, cycleLength: 28, calendar: calendar)
         XCTAssertEqual(plan.newArchive.map(\.tags), ["Mood:Tired"], "a tag is never lost")
+        XCTAssertEqual(plan.newArchive.map(\.eventType), [.luteal], "the corrected start is not a period")
+        let cycle = CycleGenerator.events(startDate: date(2026, 9, 10, hour: 0), cycleLength: 28)
+        let past = ArchivedDataBlock(date: date(2026, 10, 7, hour: 0), groupedEvents: Dictionary(grouping: cycle, by: \.eventType)
+            .map { .init(eventType: $0.key, events: $0.value) })
+        let kept = ArchivedDataBlock(date: today, groupedEvents: [.init(eventType: .luteal, events: plan.newArchive)])
+        XCTAssertNotNil(CyclePredictionService.predictedStartDate(from: [past]))
+        XCTAssertEqual(CyclePredictionService.predictedStartDate(from: [past, kept]), CyclePredictionService.predictedStartDate(from: [past]),
+                       "the kept tags do not remove the prediction")
         XCTAssertFalse(plan.events.contains { $0.date < today }, "nothing before today stays in the current cycle")
     }
 

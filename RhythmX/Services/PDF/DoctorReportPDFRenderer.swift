@@ -17,9 +17,14 @@ struct DoctorReportPDFRenderer {
     static let rangeNote = "Dashed lines: \(DoctorReport.shortCycleDays) and \(DoctorReport.longCycleDays) days, the usual range for "
         + "adults not using hormonal contraception (FIGO 2018)."
     static let tableNote = "Counts are days the person logged. A dash means nothing was logged, not that nothing happened. "
-        + "Flow, Heavy and Light cover cycle days 1 to \(FlowInsights.flowDays.upperBound). Other bleeding lists cycle days with "
+        + "Flow days, Heavy and Light cover cycle days 1 to \(FlowInsights.flowDays.upperBound) and are not the length of a period. Other bleeding lists cycle days with "
         + "Spotting, or with Flow after day \(FlowInsights.flowDays.upperBound). Pain is cramps, pelvic pain or back pain."
-    static let gapNote = " A cycle over \(FlowInsights.longGap) days can also mean a period was not logged."
+    /// Medicines listed by name, enough for the whole tag library; the rest are counted.
+    static let medicineLimit = 7
+    static let gapNote = " A cycle over \(FlowInsights.longGap) days can also mean a period was not logged, so the numbers at the top leave it out. "
+        + "Bars stop at \(chartLimit) days."
+    /// A longer bar is cut here with a break in it, so one long gap does not flatten the others.
+    static let chartLimit = 100
     static let menopauseSparseMessage = "Log a few entries in Menopause mode to see them here."
 
     var today: Date = Date()
@@ -104,7 +109,7 @@ struct DoctorReportPDFRenderer {
 
             let last = report.lastPeriod.map { $0.formatted(.dateTime.year().month(.abbreviated).day()) } ?? "Not logged"
             y = statTiles(cg, y: y, width: width, tiles: [
-                ("Months since last period", "\(report.monthsSinceLastPeriod)"),
+                ("Months since last period", report.monthsText),
                 ("Last period started", last),
                 ("This week", "\(report.hotFlashesPerWeek.last ?? 0) hot flashes")
             ])
@@ -115,19 +120,27 @@ struct DoctorReportPDFRenderer {
                 ("Poor sleep", report.poorSleepPerWeek)
             ]
             y = sectionTitle("Per week, last \(MenopauseInsights.weeks) weeks, oldest first", y: y)
-            for (title, values) in series {
-                y = weeklyChart(cg, title: title, values: values, y: y, width: width)
+            // A4 landscape is the shortest page: the charts give up height so the text under them keeps three lines.
+            let textHeight: CGFloat = 18 + 36
+            let room = page.maxY - PDFDrawing.margin - 24 - textHeight - y
+            let chartHeight = min(54, room / CGFloat(series.count) - Self.weeklyChartLabels)
+            for item in series {
+                y = weeklyChart(cg, series: item, y: y, width: width, chartHeight: chartHeight)
             }
             let gutter: CGFloat = 28
             let column = (width - gutter) / 2
-            _ = sectionTitle("Bleeding logged, last 12 months", y: y)
-            PDFDrawing.paragraph(bleedingText(report.bleedingDays), in: CGRect(x: margin, y: y + 18, width: column, height: 26),
+            _ = sectionTitle(report.lastPeriod == nil ? "Bleeding logged, last 12 months" : "Bleeding after the last period", y: y)
+            PDFDrawing.paragraph(report.bleedingDays.isEmpty && report.lastPeriod == nil ? "No Flow or Spotting logged." : bleedingText(report.bleedingDays), in: CGRect(x: margin, y: y + 18, width: column, height: 26),
                                  font: PDFDrawing.font(9.5))
             if let medicines = report.medicines {
                 let x = margin + column + gutter
-                _ = sectionTitle("Medicines, last \(MenopauseInsights.weeks) weeks", x: x, y: y)
-                let text = medicines.isEmpty ? "None logged." : medicines.map { "\($0.label) \(dayCount($0.count))" }.joined(separator: ", ")
-                PDFDrawing.paragraph(text, in: CGRect(x: x, y: y + 18, width: column, height: 26), font: PDFDrawing.font(9.5))
+                _ = sectionTitle("Medicines, days in \(MenopauseInsights.weeks) weeks", x: x, y: y)
+                let more = medicines.count - Self.medicineLimit
+                let text = medicines.isEmpty ? "None logged."
+                    : medicines.prefix(Self.medicineLimit).map { "\($0.label) \($0.count)" }.joined(separator: ", ")
+                        + (more > 0 ? ", and \(more) more" : "")
+                PDFDrawing.paragraph(text, in: CGRect(x: x, y: y + 18, width: column, height: page.maxY - margin - 22 - y - 18),
+                                     font: PDFDrawing.font(8.5))
             }
 
             footer(cg, page: page)
@@ -136,7 +149,7 @@ struct DoctorReportPDFRenderer {
 
     /// "3 days: Jan 3, 2026, Jan 4, 2026": the latest four dates, oldest first.
     private func bleedingText(_ days: [Date]) -> String {
-        guard !days.isEmpty else { return "No Flow or Spotting logged." }
+        guard !days.isEmpty else { return "No Flow or Spotting logged after day \(FlowInsights.flowDays.upperBound) of it." }
         let shown = days.suffix(4).map { $0.formatted(.dateTime.year().month(.abbreviated).day()) }.joined(separator: "; ")
         return "\(dayCount(days.count)) with Flow or Spotting\(days.count > 4 ? ", latest" : ""): \(shown)"
     }
@@ -338,12 +351,14 @@ struct DoctorReportPDFRenderer {
         guard let medicines = report.medicines else { return y }
         let y = sectionTitle("Medicines logged", x: x, y: y)
         return medicines.isEmpty ? note("None logged.", x: x, y: y, width: width)
-            : symptomRows(cg, medicines, x: x, y: y, width: width)
+            : symptomRows(cg, Array(medicines.prefix(Self.medicineLimit)), x: x, y: y, width: width)
     }
 
     private func countsNote(_ report: DoctorReport, x: CGFloat, y: CGFloat, width: CGFloat) {
         guard let since = report.countsSince, !(report.topSymptoms.isEmpty && (report.medicines ?? []).isEmpty) else { return }
-        PDFDrawing.text("Days logged since \(since.formatted(.dateTime.year().month(.abbreviated).day())).",
+        let more = (report.medicines ?? []).count - Self.medicineLimit
+        PDFDrawing.text("Days logged since \(since.formatted(.dateTime.year().month(.abbreviated).day()))."
+                            + (more > 0 ? " \(more) more medicine\(more == 1 ? " is" : "s are") not listed." : ""),
                         in: CGRect(x: x, y: y - 8, width: width, height: 12), font: PDFDrawing.font(8), color: PDFDrawing.muted)
     }
 
@@ -351,8 +366,8 @@ struct DoctorReportPDFRenderer {
     private func cycleTable(_ cg: CGContext, _ report: DoctorReport, x left: CGFloat, y: CGFloat, width: CGFloat) -> CGFloat {
         var y = sectionTitle("Cycle by cycle", x: left, y: y)
         guard !report.cycles.isEmpty else { return note("No period logged yet.", x: left, y: y, width: width) }
-        let columns: [(String, CGFloat)] = [("Period start", 0.19), ("Length", 0.115), ("Flow", 0.09), ("Heavy", 0.11),
-                                            ("Light", 0.10), ("Other bleeding", 0.295), ("Pain", 0.10)]
+        let columns: [(String, CGFloat)] = [("Period start", 0.19), ("Length", 0.115), ("Flow days", 0.13), ("Heavy", 0.11),
+                                            ("Light", 0.10), ("Other bleeding", 0.255), ("Pain", 0.10)]
         let rowHeight: CGFloat = 15
         func draw(_ cells: [String], weight: UIFont.Weight = .regular, color: UIColor = PDFDrawing.ink) {
             var x = left
@@ -375,9 +390,8 @@ struct DoctorReportPDFRenderer {
             draw([cycle.start.formatted(.dateTime.year().month(.abbreviated).day()), cycle.length.map(String.init) ?? "Day \(runningDay)",
                   count(cycle.flowDays), count(cycle.heavyDays), count(cycle.lightDays), dayList(cycle.otherBleeding), count(cycle.painDays)])
         }
-        let hasGap = report.cycles.contains { ($0.length ?? 0) > FlowInsights.longGap }
         y += 4
-        y += PDFDrawing.paragraph(Self.tableNote + (hasGap ? Self.gapNote : ""), in: CGRect(x: left, y: y, width: width, height: 52),
+        y += PDFDrawing.paragraph(Self.tableNote + (report.hasLongGap ? Self.gapNote : ""), in: CGRect(x: left, y: y, width: width, height: 52),
                                   font: PDFDrawing.font(8), color: PDFDrawing.muted)
         return y + 12
     }
@@ -462,7 +476,7 @@ struct DoctorReportPDFRenderer {
         /// Kept free of bars on the right, for the labels of the two lines.
         let labelGutter: CGFloat = 44
         let baseline = y + chartHeight
-        let maxValue = CGFloat(max(report.cycleLengths.max() ?? 0, DoctorReport.longCycleDays + 7))
+        let maxValue = CGFloat(min(max(report.cycleLengths.max() ?? 0, DoctorReport.longCycleDays + 7), Self.chartLimit))
         let slot = (width - labelGutter) / CGFloat(max(report.cycleLengths.count, 1))
         let barWidth = min(44, slot * 0.6)
 
@@ -482,12 +496,16 @@ struct DoctorReportPDFRenderer {
 
         for (index, length) in report.cycleLengths.enumerated() {
             let mark = report.longCycleIndexes.contains(index) ? "long" : report.shortCycleIndexes.contains(index) ? "short" : nil
-            let barHeight = chartHeight * CGFloat(length) / maxValue
+            let barHeight = chartHeight * min(CGFloat(length) / maxValue, 1)
             let x = margin + CGFloat(index) * slot + (slot - barWidth) / 2
             let bar = CGRect(x: x, y: baseline - barHeight, width: barWidth, height: barHeight)
             cg.setFillColor((mark != nil ? PDFDrawing.accent.withAlphaComponent(0.55) : PDFDrawing.accent).cgColor)
             cg.addPath(UIBezierPath(roundedRect: bar, cornerRadius: 3).cgPath)
             cg.fillPath()
+            if length > Self.chartLimit {
+                cg.setFillColor(UIColor.white.cgColor)
+                cg.fill(CGRect(x: bar.minX, y: bar.minY + 12, width: bar.width, height: 3))
+            }
             // A white patch, so a dashed line never runs through the number.
             cg.setFillColor(UIColor.white.cgColor)
             cg.fill(CGRect(x: bar.midX - 10, y: bar.minY - 13, width: 20, height: 11))
@@ -529,9 +547,12 @@ struct DoctorReportPDFRenderer {
         return y + 12
     }
 
-    private func weeklyChart(_ cg: CGContext, title: String, values: [Int], y: CGFloat, width: CGFloat) -> CGFloat {
+    /// The title above a weekly chart and the week labels and gap below it.
+    private static let weeklyChartLabels: CGFloat = 16 + 26
+
+    private func weeklyChart(_ cg: CGContext, series: (title: String, values: [Int]), y: CGFloat, width: CGFloat, chartHeight: CGFloat) -> CGFloat {
+        let (title, values) = series
         let margin = PDFDrawing.margin
-        let chartHeight: CGFloat = 54
         PDFDrawing.text(title, at: CGPoint(x: margin, y: y), font: PDFDrawing.font(10.5, weight: .medium))
         let top = y + 16
         let baseline = top + chartHeight

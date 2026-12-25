@@ -266,7 +266,7 @@ struct OnboardingPhasesPage: View {
     @State private var lit = 4
 
     static let powers: [(Event.EventType, String)] = [
-        (.menstrual, "Rest and renew."), (.follicular, "Rising energy."),
+        (.menstrual, "Rest and renew."), (.follicular, "A fresh start."),
         (.ovulation, "Full bloom."), (.luteal, "Turn inward."),
     ]
 

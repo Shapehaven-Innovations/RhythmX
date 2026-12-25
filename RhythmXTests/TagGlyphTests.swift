@@ -32,7 +32,7 @@ final class TagGlyphTests: XCTestCase {
         let moved = ["Poor Sleep", "Water Retention", "Hot Flashes", "Night Sweats", "Mild Cramping"]
         XCTAssertEqual(TagLibrary.tags[.other], [])
         for value in moved {
-            XCTAssertTrue((TagLibrary.tags[.symptom] ?? []).contains(value), value)
+            XCTAssertNotEqual((TagLibrary.tags[.symptom] ?? []).contains(value), TagLibrary.retiredSymptoms.contains(value), value)
             XCTAssertEqual(TagLibrary.equivalent("Other:\(value)"), ["Other:\(value)", "Symptom:\(value)"])
             XCTAssertEqual(TagLibrary.equivalent("Symptom:\(value)"), ["Other:\(value)", "Symptom:\(value)"])
         }
@@ -51,7 +51,8 @@ final class TagGlyphTests: XCTestCase {
         for value in ["Hot Flashes", "Night Sweats", "Poor Sleep"] {
             XCTAssertFalse(values.contains(value), value)
         }
-        XCTAssertTrue(values.contains("Water Retention"))
+        XCTAssertTrue(values.contains("Bloating"))
+        XCTAssertFalse(values.contains("Water Retention"), "retired")
     }
 
     func testBasalRowsAreTheThreeLevels() {

@@ -48,42 +48,80 @@ struct CycleHistory: Equatable {
         let cycleEvents = all.filter { !isMenopause($0) }.map(\.event)
         let menopauseDays = all.filter(isMenopause).map { calendar.startOfDay(for: $0.event.date) }
         func days(_ from: Date, _ to: Date) -> Int { calendar.dateComponents([.day], from: from, to: to).day ?? 0 }
+        let starts = periodStarts(in: cycleEvents, calendar: calendar)
 
-        // Two starts too close to be a cycle: the earlier one was logged by mistake and then logged again.
-        var starts: [Date] = []
-        for start in DoctorReportBuilder.periodStarts(in: cycleEvents, calendar: calendar) {
-            if let last = starts.last, days(last, start) < CyclePredictionService.minimumCycleLength { starts.removeLast() }
-            starts.append(start)
-        }
-
+        // Only the cycles that are kept are read, and each day is worked out once: this runs while screens draw.
+        let finished = Array(zip(starts, starts.dropFirst()).filter { start, next in
+            !isMenopauseStretch(from: start, to: next, menopauseDays: menopauseDays, calendar: calendar)
+        }.suffix(maxCycles))
+        guard let first = finished.first?.0 else { return CycleHistory(cycles: []) }
         var seen = Set<String>()
-        let unique = cycleEvents.filter { seen.insert($0.id).inserted }.sorted { $0.date < $1.date }
-        let finished: [Cycle] = zip(starts, starts.dropFirst()).compactMap { start, next in
-            // A stretch tracked in Menopause mode is not a long cycle.
-            guard !menopauseDays.contains(where: { $0 > start && $0 < next }) else { return nil }
-            let entries = unique.flatMap { event -> [Entry] in
-                let day = calendar.startOfDay(for: event.date)
-                guard day >= start, day < next else { return [] }
-                return TagParser.split(event.tags).map {
-                    Entry(raw: $0, day: days(start, day) + 1, phase: event.eventType, level: event.intensity(for: $0))
+        let logged = cycleEvents
+            .filter { $0.date >= first && !$0.tags.isEmpty && seen.insert($0.id).inserted }
+            .sorted { $0.date < $1.date }
+            .map { (event: $0, day: calendar.startOfDay(for: $0.date)) }
+        return CycleHistory(cycles: finished.map { start, next in
+            let entries = logged.filter { $0.day >= start && $0.day < next }.flatMap { item in
+                TagParser.split(item.event.tags).map {
+                    Entry(raw: $0, day: days(start, item.day) + 1, phase: item.event.eventType, level: item.event.intensity(for: $0))
                 }
             }
             return Cycle(start: start, length: days(start, next), entries: entries)
+        })
+    }
+
+    /// The period starts that open a cycle. Of two starts too close to be a cycle, the earlier one was logged by
+    /// mistake and then logged again, unless every day between them was kept: "Start a new cycle" does that for a
+    /// short cycle she confirmed, while a corrected start leaves only tagged days. The Doctor Report uses the same starts.
+    static func periodStarts(in cycleEvents: [Event], calendar: Calendar) -> [Date] {
+        let keptDays = Set(cycleEvents.map { calendar.startOfDay(for: $0.date) })
+        func isConfirmed(_ start: Date, days: Int) -> Bool {
+            (0..<days).allSatisfy { offset in
+                calendar.date(byAdding: .day, value: offset, to: start).map(keptDays.contains) ?? false
+            }
         }
-        return CycleHistory(cycles: Array(finished.suffix(maxCycles)))
+        var starts: [Date] = []
+        for start in DoctorReportBuilder.periodStarts(in: cycleEvents, calendar: calendar) {
+            if let last = starts.last, let gap = calendar.dateComponents([.day], from: last, to: start).day,
+               gap < CyclePredictionService.minimumCycleLength, !isConfirmed(last, days: gap) { starts.removeLast() }
+            starts.append(start)
+        }
+        return starts
+    }
+
+    /// A long stretch with Menopause mode entries in it is not a long cycle. A cycle of usual length still counts.
+    static func isMenopauseStretch(from start: Date, to next: Date, menopauseDays: [Date], calendar: Calendar) -> Bool {
+        (calendar.dateComponents([.day], from: start, to: next).day ?? 0) > FlowInsights.longestUsual
+            && menopauseDays.contains { $0 > start && $0 < next }
     }
 
     // MARK: - In your cycles
 
+    /// The tags counted under `pick`: the same feeling logged under another name, retired tags included.
+    static func counted(as pick: TagPick) -> Set<String> {
+        let others: [String]
+        switch pick.raw {
+        case EnergyHistory.fatigue.raw:   others = ["Mood:Tired", "Mood:Low Energy"]
+        case EnergyHistory.increased.raw: others = ["Mood:Energetic"]
+        case "Symptom:Food Cravings":
+            others = (TagLibrary.tags[.dietary] ?? []).filter { $0.hasSuffix("Craving") }.map { "\(TagCategory.dietary.rawValue):\($0)" }
+        case "Symptom:Higher Libido":     others = ["Intimacy:High Libido"]
+        case "Symptom:Bloating":          others = ["Symptom:Water Retention"]
+        case "Symptom:Cramps":            others = ["Symptom:Mild Cramping"]
+        default:                          others = []
+        }
+        return ([pick.raw] + others).reduce(into: Set<String>()) { $0.formUnion(TagLibrary.equivalent($1)) }
+    }
+
     /// For each finished cycle, oldest first: whether `pick` was logged in it, in `phase`.
     func hits(for pick: TagPick, in phase: Event.EventType) -> [Bool] {
-        let raws = TagLibrary.equivalent(pick.raw)
+        let raws = Self.counted(as: pick)
         return cycles.map { cycle in cycle.entries.contains { $0.phase == phase && raws.contains($0.raw) } }
     }
 
     /// How many days `pick` was logged on in `phase`, over the finished cycles.
     func dayCount(for pick: TagPick, in phase: Event.EventType) -> Int {
-        let raws = TagLibrary.equivalent(pick.raw)
+        let raws = Self.counted(as: pick)
         return cycles.reduce(0) { total, cycle in
             total + Set(cycle.entries.filter { $0.phase == phase && raws.contains($0.raw) }.map(\.day)).count
         }
@@ -98,11 +136,46 @@ struct CycleHistory: Equatable {
     }
 }
 
-/// "In your cycles" on the Your energy sheet: the two tags it counts and the hormone line under them.
+/// "In your cycles" on the Your energy sheet: low and high energy days, and the hormone line under them.
 enum EnergyHistory {
     static let fatigue = TagPick(category: .symptom, value: "Fatigue")
     static let increased = TagPick(category: .symptom, value: "Increased Energy")
     static let picks = [fatigue, increased]
+
+    /// What a row is called: it counts more tags than the one it offers to log.
+    static func title(for pick: TagPick) -> String { pick == fatigue ? "Low energy" : "High energy" }
+    static let countNote = "Low energy counts Fatigue, Tired and Low Energy. High energy counts Increased Energy and Energetic."
+
+    /// Low and high energy days in a phase over the finished cycles.
+    struct Counts: Codable, Equatable {
+        let low: Int
+        let high: Int
+        let cycles: Int
+
+        var cyclesNeeded: Int { max(0, CycleHistory.minimumCycles - cycles) }
+
+        /// The Your energy headline, from her own logs only.
+        var line: String {
+            if cyclesNeeded > 0 {
+                return "Your energy pattern shows here after \(cyclesNeeded) more finished \(cyclesNeeded == 1 ? "cycle" : "cycles")."
+            }
+            let parts = [("low", low), ("high", high)].filter { $0.1 > 0 }
+                .map { "\($0.0) energy on \($0.1) \($0.1 == 1 ? "day" : "days")" }
+            guard !parts.isEmpty else { return "No energy tags logged in this phase over your last \(cycles) cycles." }
+            return "You logged \(parts.joined(separator: " and ")) in this phase, over your last \(cycles) cycles."
+        }
+
+        /// The same in the few words the tile on Today has room for.
+        var shortLine: String {
+            if cyclesNeeded > 0 { return "Your pattern shows after \(cyclesNeeded) more \(cyclesNeeded == 1 ? "cycle" : "cycles")." }
+            return low + high == 0 ? "None logged in this phase yet." : "Days logged in this phase."
+        }
+    }
+
+    static func counts(history: CycleHistory, phase: Event.EventType) -> Counts {
+        Counts(low: history.dayCount(for: fatigue, in: phase), high: history.dayCount(for: increased, in: phase),
+               cycles: history.cycles.count)
+    }
 
     /// The tag that suits the phase first.
     static func picks(for phase: Event.EventType?) -> [TagPick] {
@@ -112,15 +185,16 @@ enum EnergyHistory {
         }
     }
 
-    /// What hormones usually do in the phase. Never a claim about her own energy.
+    /// What hormones usually do in the phase. Never a claim about her own energy. Checked 2026-12-24 against
+    /// Cleveland Clinic (10132-menstrual-cycle), Office on Women's Health (your-menstrual-cycle) and PMC6710244.
     static func hormoneLine(for phase: Event.EventType) -> String {
         let hormones: String
         switch phase {
         case .menstrual:  hormones = "Estrogen and progesterone are usually low at the start of a period."
         case .follicular: hormones = "Estrogen usually rises in the days before ovulation."
-        case .ovulation:  hormones = "LH and estrogen usually peak around ovulation."
+        case .ovulation:  hormones = "LH usually surges just before ovulation."
         case .luteal:     hormones = "Progesterone usually rises after ovulation, then falls before a period."
         }
-        return hormones + " Some people notice a change in energy. Others do not."
+        return hormones + " This does not show how much energy you will have."
     }
 }

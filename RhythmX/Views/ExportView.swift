@@ -43,7 +43,7 @@ enum ExportCopy {
     static let exportReport = "Export Doctor Report PDF"
     static let previewNote = "Preview is free. Export needs a Day Pass or Plus."
     static let privacyNote = "Name and date of birth are printed on the report only. They are not saved."
-    static let menopauseNote = "Menopause mode: the report shows months since your last period weekly symptom counts and any bleeding you logged."
+    static let menopauseNote = "Menopause mode: the report shows months since your last period, weekly symptom counts and any bleeding you logged."
 
     /// "Unlocked until 11:59 pm": the last minute of the pass, in the user's time format.
     static func unlockedUntil(_ expiry: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
@@ -469,12 +469,10 @@ struct ExportView: View {
 
     /// The Doctor Report with the name and date of birth as they are right now.
     private func makeReportPDF() -> Data {
-        // Cycle and Planning read cycle data only. The Menopause variant needs the menopause entries as well;
-        // the builder keeps them out of every cycle statistic.
+        // The builder keeps menopause entries out of every cycle statistic; it needs their days to skip a stretch
+        // tracked in Menopause mode.
         let mode = appSettings.trackingMode
-        let events = mode == .menopause ? eventStore.events : eventStore.cycleEvents
-        let blocks = mode == .menopause ? archivedDataStore.archivedBlocks : archivedDataStore.cycleBlocks
-        let report = DoctorReportBuilder.make(events: events, archivedBlocks: blocks, mode: mode, today: now,
+        let report = DoctorReportBuilder.make(events: eventStore.events, archivedBlocks: archivedDataStore.archivedBlocks, mode: mode, today: now,
                                               includeSkin: includeSkin, includeSexualActivity: includeSexualActivity,
                                               includeMedicines: includeMedicines)
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)

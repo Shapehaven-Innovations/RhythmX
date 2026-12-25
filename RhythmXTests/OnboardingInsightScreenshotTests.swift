@@ -212,6 +212,8 @@ final class OnboardingInsightScreenshotTests: XCTestCase {
             var events = CycleGenerator.events(startDate: start, cycleLength: length)
             events[1].tags = "Symptom:Flow, Symptom:Fatigue"
             events[1].setIntensity(index == 1 ? .light : .heavy, for: "Symptom:Flow")
+            events[2].tags = "Symptom:Flow"
+            events[2].setIntensity(index == 1 ? .light : .heavy, for: "Symptom:Flow")
             events[8].tags = "Symptom:Increased Energy"
             events[21].tags = index == 1 ? "Symptom:Fatigue, Symptom:Food Cravings" : "\(TagFormLogic.headlineSymptoms(for: .luteal)[0].raw), Symptom:Fatigue"
             blocks.append(ArchivedDataBlock(date: events.last!.date, groupedEvents: Dictionary(grouping: events, by: \.eventType)
@@ -240,6 +242,7 @@ final class OnboardingInsightScreenshotTests: XCTestCase {
                     }
                     try snap(ScrollView { FlowInsightCard(insights: flow).padding() }.themedPage().dynamicTypeSize(size),
                              style: style, name: "flow-card-\(name)", folder: folder)
+                    try snap(FlowDetailView(insights: flow, open: []).dynamicTypeSize(size), style: style, name: "flow-detail-closed-\(name)", folder: folder)
                     try snap(FlowDetailView(insights: flow).dynamicTypeSize(size), style: style, name: "flow-detail-\(name)", folder: folder)
                 }
             }

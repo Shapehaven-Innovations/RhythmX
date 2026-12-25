@@ -32,6 +32,8 @@ final class FlowGuideContentTests: XCTestCase {
         XCTAssertTrue(urgent.signs.contains { $0.contains("every hour for several hours") })
         XCTAssertTrue(urgent.signs.contains { $0.contains("Heavy bleeding with dizziness") })
         XCTAssertTrue(FlowGuideContent.help[0].title.contains("emergency"))
+        XCTAssertEqual(FlowGuideContent.helpMain.count, 3)
+        XCTAssertTrue(FlowGuideContent.helpMain.allSatisfy(urgent.signs.contains), "the signs always on screen are same-day ones")
     }
 
     func testTheTextUsesTheNewNameAndKeepsOutWhatTheResearchRulesOut() {

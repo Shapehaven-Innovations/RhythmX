@@ -38,10 +38,13 @@ final class DailyInsightsService {
     }
 
     /// "2026-10-20|cycle|26.5|ai": the day, the mode, the OS version and whether the model was available.
+    /// Raised when the template texts change, so a day written before an update is not reused.
+    static let textVersion = 2
+
     func cacheKey(for facts: InsightFacts) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: now())
         let day = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-        return [day, facts.mode.rawValue, osVersion, writer.isModelAvailable ? "ai" : "template"].joined(separator: "|")
+        return [day, facts.mode.rawValue, osVersion, writer.isModelAvailable ? "ai" : "template", "\(Self.textVersion)"].joined(separator: "|")
     }
 
     /// The insights for these facts today: the cached day when its key and facts match, else a fresh one.

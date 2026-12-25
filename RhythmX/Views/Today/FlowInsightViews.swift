@@ -1,7 +1,7 @@
 //  FlowInsightViews.swift
 //  "What your flow says": the one-line card on the insight sheets, the fuller card in Insights with a bar per
-//  finished cycle, and the screen both open. The emergency list is always open on that screen, above the
-//  topics. Cycle and Planning only.
+//  finished cycle, and the screen both open. On that screen the main care signs always show, in a plain card
+//  under the topics; the full list is one tap away. Cycle and Planning only.
 
 import SwiftUI
 
@@ -179,8 +179,8 @@ struct FlowDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     facts.cardStyle()
-                    FlowHelpCard()
                     topics
+                    FlowHelpCard().cardStyle()
                     textCard(FlowGuideContent.cannotTellTitle, FlowGuideContent.cannotTell)
                     textCard(FlowGuideContent.appliesTitle, FlowGuideContent.applies)
                     Text(FlowGuideContent.footer)
@@ -218,7 +218,7 @@ struct FlowDetailView: View {
                 if let range = insights.range {
                     Divider()
                     fact("arrow.left.and.right", range == 1 ? "1 day apart" : "\(range) days apart",
-                         "Your shortest and longest cycles", [.irregular])
+                         insights.mayHaveSkippedLogging ? "Your shortest and longest cycles, without the long gap" : "Your shortest and longest cycles", [.irregular])
                 }
                 if insights.rangesDoNotApply { note(FlowGuideContent.rangesHeldBack) }
             } else {
@@ -406,34 +406,44 @@ private struct FlowEntryBody: View {
     }
 }
 
-/// "When to get help now", always open.
+/// "When to get care": the signs closest to flow always show; every sign, emergencies first, opens under them.
 private struct FlowHelpCard: View {
-    @State private var showSources = false
+    @State private var showAll = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous)
-        VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            Label(FlowGuideContent.helpTitle, systemImage: "exclamationmark.triangle")
-                .font(DS.Font.sectionHeader)
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            title(FlowGuideContent.helpTitle, font: DS.Font.sectionHeader)
+            Text(FlowGuideContent.helpIntro)
+                .font(DS.Font.label)
                 .foregroundColor(DS.Color.primaryText)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(FlowGuideContent.help) { group in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(group.title)
-                        .font(DS.Font.label.weight(.bold))
-                        .foregroundColor(DS.Color.primaryText)
-                        .accessibilityAddTraits(.isHeader)
-                    BulletList(items: group.signs)
+                .fixedSize(horizontal: false, vertical: true)
+            BulletList(items: FlowGuideContent.helpMain)
+            DisclosureGroup(isExpanded: $showAll) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                    ForEach(FlowGuideContent.help) { group in
+                        VStack(alignment: .leading, spacing: 6) {
+                            title(group.title, font: DS.Font.label.weight(.bold))
+                            BulletList(items: group.signs)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        title("Sources", font: DS.Font.label.weight(.bold))
+                        SourceLinks(sources: FlowGuideContent.helpSources)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, DS.Spacing.sm)
+            } label: {
+                Text(FlowGuideContent.helpAll)
+                    .font(DS.Font.label.weight(.semibold))
+                    .foregroundColor(DS.Color.accent)
+                    .frame(minHeight: 44)
             }
-            DisclosureGroup("Sources", isExpanded: $showSources) { SourceLinks(sources: FlowGuideContent.helpSources) }
-                .font(DS.Font.caption.weight(.semibold))
-                .tint(DS.Color.accent)
+            .tint(DS.Color.accent)
         }
-        .padding(DS.Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(shape.fill(Color.red.opacity(0.10)))
-        .background(CardSurface())
-        .overlay(shape.strokeBorder(Color.red.opacity(0.55), lineWidth: 1))
+    }
+
+    private func title(_ text: String, font: Font) -> some View {
+        Text(text).font(font).foregroundColor(DS.Color.primaryText).accessibilityAddTraits(.isHeader)
     }
 }

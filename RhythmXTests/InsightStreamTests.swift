@@ -71,19 +71,18 @@ final class InsightStreamTests: XCTestCase {
 
     func testOnlyTheModelWrittenTilesStream() {
         XCTAssertTrue(InsightTileStreamRunner.streams(kind: .pattern, facts: facts))
-        XCTAssertTrue(InsightTileStreamRunner.streams(kind: .energy, facts: facts))
+        XCTAssertFalse(InsightTileStreamRunner.streams(kind: .energy, facts: facts), "the facts hold nothing about energy to word")
         XCTAssertFalse(InsightTileStreamRunner.streams(kind: .cycleDay, facts: facts))
         XCTAssertFalse(InsightTileStreamRunner.streams(kind: .fertile, facts: facts))
         XCTAssertFalse(InsightTileStreamRunner.streams(kind: .pattern, facts: InsightFacts(mode: .cycle, phase: .luteal, cycleDay: 26)))
     }
 
     func testTheTilePromptAsksForOneFieldFromTheFactsOnly() {
-        let prompt = FoundationModelsInsightWriter.tilePrompt(for: facts, kind: .pattern)
+        let prompt = FoundationModelsInsightWriter.tilePrompt(for: facts)
         XCTAssertTrue(prompt.contains("Pattern: Sweet Craving came on day 24 to 27"))
         XCTAssertTrue(prompt.contains("text: the pattern in your own words"))
         XCTAssertFalse(prompt.contains("moodLine"))
-        let energy = FoundationModelsInsightWriter.tilePrompt(for: facts, kind: .energy)
-        XCTAssertTrue(energy.contains("text: one or two sentences about energy"))
+        XCTAssertFalse(prompt.localizedCaseInsensitiveContains("energy"))
     }
 
     func testPartialCheckAllowsTheStartOfAnAllowedText() {

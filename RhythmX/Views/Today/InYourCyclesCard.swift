@@ -44,6 +44,12 @@ struct InYourCyclesCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if content == .energy {
+                if history.hasEnough {
+                    Text(EnergyHistory.countNote)
+                        .font(.caption)
+                        .foregroundColor(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text(EnergyHistory.hormoneLine(for: phase))
                     .font(.footnote)
                     .foregroundColor(DS.Color.secondaryText)
@@ -65,7 +71,7 @@ struct InYourCyclesCard: View {
     private var neededText: String {
         let needed = history.cyclesNeeded == 1 ? "1 more finished cycle to go." : "\(history.cyclesNeeded) more finished cycles to go."
         switch content {
-        case .energy:   return needed + " Then this shows when you log Fatigue and Increased Energy."
+        case .energy:   return needed + " Then this shows your low and high energy days by phase."
         case .symptoms: return needed + " Then this shows how often these come up in your \(phase.rawValue) phase."
         }
     }
@@ -77,7 +83,7 @@ struct InYourCyclesCard: View {
         if dynamicTypeSize.isAccessibilitySize {
             ForEach(EnergyHistory.picks) { pick in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(pick.value).font(.subheadline.weight(.semibold))
+                    Text(EnergyHistory.title(for: pick)).font(.subheadline.weight(.semibold))
                     ForEach(Event.EventType.allCases) { column in
                         Text("\(Self.shortName(column)): \(history.dayCount(for: pick, in: column))")
                             .font(.subheadline.weight(column == phase ? .bold : .regular))
@@ -104,7 +110,7 @@ struct InYourCyclesCard: View {
                 ForEach(EnergyHistory.picks) { pick in
                     let counts = Event.EventType.allCases.map { history.dayCount(for: pick, in: $0) }
                     HStack(spacing: 6) {
-                        Text(pick.value)
+                        Text(EnergyHistory.title(for: pick))
                             .font(.footnote)
                             .foregroundColor(DS.Color.primaryText)
                             .fixedSize(horizontal: false, vertical: true)
@@ -114,7 +120,7 @@ struct InYourCyclesCard: View {
                         }
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(pick.value), days logged: " + zip(Event.EventType.allCases, counts)
+                    .accessibilityLabel("\(EnergyHistory.title(for: pick)), days logged: " + zip(Event.EventType.allCases, counts)
                         .map { "\($0.rawValue) \($1)" }.joined(separator: ", "))
                 }
             }
@@ -174,7 +180,8 @@ struct InYourCyclesCard: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(pick.value), \(CycleHistory.hitsText(hits))")
             }
-            Text("Logged in your \(phase.rawValue) phase.")
+            Text("Logged in your \(phase.rawValue) phase."
+                 + (picks.contains { $0.value == "Food Cravings" } ? " Food Cravings counts every craving tag." : ""))
                 .font(.caption)
                 .foregroundColor(DS.Color.secondaryText)
                 .padding(.top, 4)

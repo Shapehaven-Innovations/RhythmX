@@ -38,6 +38,10 @@ struct FlowGuideSource: Equatable, Identifiable {
                                           "https://pmc.ncbi.nlm.nih.gov/articles/PMC6710244/")
     static let ovarianInsufficiency = FlowGuideSource("Guideline: premature ovarian insufficiency (2024)",
                                                       "https://pmc.ncbi.nlm.nih.gov/articles/PMC11631070/")
+    static let pcosGuideline = FlowGuideSource("International PCOS guideline (2023)",
+                                               "https://pmc.ncbi.nlm.nih.gov/articles/PMC10505534/")
+    static let smokingStudy = FlowGuideSource("Study of lifestyle and the menstrual cycle (2002)",
+                                              "https://pubmed.ncbi.nlm.nih.gov/12410008/")
     static let nhsEctopic = FlowGuideSource("NHS: Ectopic pregnancy", "https://www.nhs.uk/conditions/ectopic-pregnancy/")
     static let nhsPelvic = FlowGuideSource("NHS: Pelvic inflammatory disease",
                                            "https://www.nhs.uk/conditions/pelvic-inflammatory-disease-pid/")
@@ -72,7 +76,11 @@ struct FlowHelpGroup: Equatable, Identifiable {
 
 enum FlowGuideContent {
     static let title = "What your flow says"
-    static let helpTitle = "When to get help now"
+    static let helpTitle = "When to get care"
+    static let helpIntro = "Most changes are not urgent. Get care the same day for:"
+    static let helpAll = "See all signs, including emergencies"
+    /// The signs closest to flow, always on screen; the rest of `help` opens under them.
+    static var helpMain: [String] { [soaking, heavyWithSymptoms, missedPeriod] }
 
     static let help: [FlowHelpGroup] = [
         FlowHelpGroup(title: "Call emergency services or go to an emergency department", signs: [
@@ -88,15 +96,17 @@ enum FlowGuideContent {
         FlowHelpGroup(title: "Get urgent care the same day", signs: [
             soaking,
             heavyWithSymptoms,
-            "A missed period with unusual bleeding and belly pain, or pain low on one side or at the tip of the shoulder",
+            missedPeriod,
             "Pain that is severe or worse than usual, and painkillers have not helped",
         ]),
     ]
 
     static let helpSources: [FlowGuideSource] = [
-        .nhsEctopic, .nhsPelvic, .nhsToxicShock, .nhsPain, .cdcPregnancy, .cdcHeavy, .owhProblems, .owhPMDD,
+        .nhsEctopic, .nhsBetween, .nhsPelvic, .nhsToxicShock, .nhsPain, .cdcPregnancy, .cdcHeavy, .owhProblems, .owhPMDD,
     ]
 
+    private static let missedPeriod = "A missed period with unusual bleeding and belly pain, or pain low on one side or at the tip of "
+        + "the shoulder"
     private static let soaking = "Soaking a pad or tampon every hour for several hours"
     private static let heavyWithSymptoms = "Heavy bleeding with dizziness, fainting, chest pain or trouble breathing"
 
@@ -105,7 +115,7 @@ enum FlowGuideContent {
             topic: .heavy, title: "Heavy",
             usual: "Heavy is judged by how bleeding affects your life, not by an amount. Signs that often go with it are "
                 + "changing protection every 1 to 2 hours, clots larger than a US quarter (about 2.5 cm), bleeding through "
-                + "clothes, bleeding for more than 7 to 8 days, and feeling tired or breathless.",
+                + "clothes, bleeding for more than 7 to 8 days, and feeling tired.",
             reasons: "The first years of having periods, the time after a pregnancy, the years before menopause, a copper "
                 + "IUD, blood thinners, fibroids, polyps and adenomyosis. It can also be associated with an inherited bleeding "
                 + "disorder, especially if periods were heavy from the first one. Rarely, heavy periods can be a sign of womb cancer.",
@@ -129,7 +139,7 @@ enum FlowGuideContent {
                 "Light bleeding after a missed period: take a pregnancy test first",
             ],
             urgent: ["Light bleeding after a missed period, with belly pain"],
-            sources: [.lightReview, .figo, .ovarianInsufficiency, .nhsBetween]),
+            sources: [.lightReview, .ageStudy, .figo, .ovarianInsufficiency, .nhsBetween]),
         FlowGuideEntry(
             topic: .long, title: "Late or long",
             usual: "For adults, one period start to the next is usually 24 to 38 days. Some guidance uses 35 days as the "
@@ -138,13 +148,13 @@ enum FlowGuideContent {
                 + "menopause, stress, weight change and heavy exercise. When none of these apply, a pattern that continues can "
                 + "be associated with PMOS (formerly PCOS), thyroid or prolactin changes, or early ovarian insufficiency.",
             clinician: [
-                "Three missed periods in a row and you are not pregnant",
+                "Three missed periods in a row, or 90 days without a period, and you are not pregnant",
                 "Cycles regularly longer than the usual range",
                 "Under 40, with absent or irregular periods for four months or more",
                 "Missed periods with hair growth, acne, weight change or tiredness",
             ],
             urgent: ["A missed period with unusual bleeding and belly pain"],
-            sources: [.owhProblems, .nhsMissed, .figo, .ovarianInsufficiency]),
+            sources: [.owhProblems, .nhsMissed, .figo, .pcosGuideline, .ovarianInsufficiency, .nhsBetween]),
         FlowGuideEntry(
             topic: .short, title: "Early or short",
             usual: "Cycles get a few days shorter through the 30s and 40s, and an occasional short cycle is common. For "
@@ -158,7 +168,7 @@ enum FlowGuideContent {
                 "A new pattern of bleeding between periods",
             ],
             urgent: [heavyWithSymptoms],
-            sources: [.owhProblems, .nhsIrregular, .figo, .ageStudy]),
+            sources: [.owhProblems, .nhsIrregular, .figo, .ageStudy, .smokingStudy]),
         FlowGuideEntry(
             topic: .irregular, title: "Irregular",
             usual: "Some variation is normal. Current guidance treats cycles as regular when the shortest and longest over "
@@ -169,6 +179,8 @@ enum FlowGuideContent {
                 + "insufficiency, or eating too little for how active you are.",
             clinician: [
                 "Your periods are irregular or your usual pattern changes",
+                "Fewer than 8 cycles in a year, or any cycle over 90 days",
+                "Bleeding that lasts longer than 7 days",
                 "Irregular cycles with hair growth, acne or weight change",
                 "Still irregular three years after your first period",
                 "Under 40, with gaps of four months or more",
@@ -176,7 +188,7 @@ enum FlowGuideContent {
             ],
             urgent: [],
             urgentNote: "Irregular timing alone is not urgent. The signs under \(helpTitle) always apply.",
-            sources: [.figo, .owhCycle, .nhsIrregular, .ovarianInsufficiency]),
+            sources: [.figo, .owhCycle, .nhsIrregular, .pcosGuideline, .ovarianInsufficiency]),
     ]
 
     static func entry(for topic: FlowInsights.Topic) -> FlowGuideEntry {
@@ -189,11 +201,11 @@ enum FlowGuideContent {
 
     static let appliesTitle = "Who these ranges apply to"
     static let applies = "Adults who are not using hormonal birth control. They do not fit pregnancy, the months after a birth, "
-        + "breastfeeding or the time after menopause. Teens have wider ranges. After 45, more variation is expected. The signs "
-        + "under \(helpTitle) apply to everyone."
+        + "breastfeeding or the time after menopause. Teens have wider ranges. After 45, more variation is expected. Heavy "
+        + "bleeding is worth checking whatever birth control you use. The signs under \(helpTitle) apply to everyone."
 
     static let rangesHeldBack = "You logged birth control. The usual ranges do not fit hormonal methods, so cycle length and light "
         + "flow are not marked here."
-    static let howCounted = "Only Light and Heavy count. Medium is filled in for you when you log Flow, so it is left out."
+    static let howCounted = "Only Light and Heavy count. Flow logged as Medium, or without a level, is left out."
     static let footer = InsightDetailContent.footer
 }

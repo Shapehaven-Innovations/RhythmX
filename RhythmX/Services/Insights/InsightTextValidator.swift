@@ -9,7 +9,6 @@ import Foundation
 /// The texts the on-device model writes for a day. Nil fields were not asked for or came back empty.
 struct GeneratedInsightText: Equatable {
     var moodLine: String
-    var energy: String?
     var pattern: String?
 }
 
@@ -28,6 +27,8 @@ enum InsightTextValidator {
         #"you should"#, #"you must"#,
         #"goddess\w*"#, #"queen\w*"#, #"ladies"#, #"lady"#, #"girls?"#, #"wom[ae]n"#, #"feminine"#, #"sexy"#,
         #"she"#, #"her"#, #"hers"#, #"herself"#,
+        // How she feels: the facts hold only what she logged ("Low Energy" passes when it is a listed tag).
+        #"energ\w*"#, #"confiden\w*"#,
         // Timing claims the facts never make in these words: ovulation and when a period starts.
         #"ovulat\w*"#,
         #"period\s+(?:is\s+|will\s+|should\s+|may\s+|might\s+|could\s+|can\s+)?(?:be\s+)?(?:start\w*|late|coming|due|arriv\w*|begin\w*|expected|near|soon|here|overdue)"#,
@@ -49,23 +50,15 @@ enum InsightTextValidator {
     }
 
     /// Every label in the tag library, longest first.
-    private static let libraryLabels: [String] = Array(Set(TagLibrary.tags.values.flatMap { $0 }))
+    private static let libraryLabels: [String] = Array(Set(TagLibrary.tags.values.flatMap { $0 } + TagLibrary.retiredSymptoms))
         .sorted { $0.count > $1.count }
 
     static func isValid(_ text: GeneratedInsightText, for facts: InsightFacts) -> Bool {
         guard isAcceptable(text.moodLine, limit: moodLineLimit, facts: facts) else { return false }
-        if expectsEnergy(facts) {
-            guard let energy = text.energy, isAcceptable(energy, limit: bodyLimit, facts: facts) else { return false }
-        }
         if facts.pattern != nil {
             guard let pattern = text.pattern, isAcceptable(pattern, limit: bodyLimit, facts: facts) else { return false }
         }
         return true
-    }
-
-    /// The energy tile exists (Cycle and Planning with a phase), so the model writes its text.
-    static func expectsEnergy(_ facts: InsightFacts) -> Bool {
-        facts.mode != .menopause && facts.phase != nil
     }
 
     static func isAcceptable(_ text: String, limit: Int, facts: InsightFacts) -> Bool {

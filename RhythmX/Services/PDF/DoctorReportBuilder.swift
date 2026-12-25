@@ -22,7 +22,10 @@ struct MenopauseReport: Equatable {
     let hotFlashesPerWeek: [Int]
     let nightSweatsPerWeek: [Int]
     let poorSleepPerWeek: [Int]
-    /// Days with Flow or Spotting logged in the last 12 months, oldest first.
+    /// "-" when no period was ever logged.
+    var monthsText: String { lastPeriod == nil ? "-" : "\(monthsSinceLastPeriod)" }
+    /// Days with Flow or Spotting, oldest first: after the last period (`FlowInsights.flowDays`), or in the last
+    /// 12 months when no period was logged.
     var bleedingDays: [Date] = []
     /// Days each medicine was logged over the same weeks; nil when switched off.
     var medicines: [SymptomCount]?
@@ -31,7 +34,7 @@ struct MenopauseReport: Equatable {
     static let poorSleepLabel = "Poor Sleep"
 
     var hasData: Bool {
-        lastPeriod != nil || !bleedingDays.isEmpty || (hotFlashesPerWeek + nightSweatsPerWeek + poorSleepPerWeek).contains { $0 > 0 }
+        lastPeriod != nil || !bleedingDays.isEmpty || !(medicines ?? []).isEmpty || (hotFlashesPerWeek + nightSweatsPerWeek + poorSleepPerWeek).contains { $0 > 0 }
     }
 }
 
@@ -138,10 +141,15 @@ struct DoctorReport: Equatable {
     let cycleLengths: [Int]
     /// Period start of each cycle in `cycleLengths`, same order.
     let cycleStarts: [Date]
-    /// Mean, shortest and longest of `cycleLengths`, so every number on the page covers the same cycles.
-    let averageCycle: Double?
-    var shortestCycle: Int? { cycleLengths.min() }
-    var longestCycle: Int? { cycleLengths.max() }
+    /// Mean, shortest and longest of `cycleLengths`, leaving out gaps over `FlowInsights.longGap`: those may only be
+    /// a period that was not logged. The chart and the table still show them.
+    var averageCycle: Double? {
+        typicalLengths.isEmpty ? nil : Double(typicalLengths.reduce(0, +)) / Double(typicalLengths.count)
+    }
+    var shortestCycle: Int? { typicalLengths.min() }
+    var longestCycle: Int? { typicalLengths.max() }
+    var hasLongGap: Bool { typicalLengths.count < cycleLengths.count }
+    private var typicalLengths: [Int] { cycleLengths.filter { $0 <= FlowInsights.longGap } }
     /// Every period start, oldest first, including the running cycle's.
     let periodStarts: [Date]
     /// The latest period start up to today.
@@ -152,7 +160,7 @@ struct DoctorReport: Equatable {
     var countsSince: Date? { cycles.first?.start }
     /// Up to six most logged Symptom tags by days, most first. Flow and Spotting are in the table instead.
     let topSymptoms: [SymptomCount]
-    /// At least `minimumCycles` completed cycles.
+    /// At least `minimumCycles` of the charted cycles are not a long gap, so the average never comes from one cycle.
     let hasEnoughData: Bool
     /// Indexes into `cycleLengths` whose length is over `longCycleDays`.
     let longCycleIndexes: Set<Int>
@@ -197,7 +205,11 @@ enum DoctorReportBuilder {
         let blockEvents = cycleBlocks.map { block in block.groupedEvents.flatMap { $0.events } }
 
         func days(_ from: Date, _ to: Date) -> Int { calendar.dateComponents([.day], from: from, to: to).day ?? 0 }
-        let periodStarts = periodStarts(in: blockEvents.flatMap { $0 } + cycleEvents, calendar: calendar)
+        let periodStarts = CycleHistory.periodStarts(in: blockEvents.flatMap { $0 } + cycleEvents, calendar: calendar)
+        let menopauseDays = (events.filter { $0.effectiveMode == .menopause }
+            + archivedBlocks.flatMap { block in
+                block.groupedEvents.flatMap(\.events).filter { block.effectiveMode == .menopause || $0.effectiveMode == .menopause }
+            }).map { calendar.startOfDay(for: $0.date) }
 
         // Completed cycles run from one period start to the next; the last start opens the running cycle,
         // which has no length yet.
@@ -207,12 +219,11 @@ enum DoctorReportBuilder {
         }
         let completed: [Completed] = zip(periodStarts, periodStarts.dropFirst()).compactMap { start, next in
             let length = days(start, next)
+            guard !CycleHistory.isMenopauseStretch(from: start, to: next, menopauseDays: menopauseDays, calendar: calendar) else { return nil }
             return length > 0 ? Completed(start: start, length: length) : nil
         }
 
         let charted = Array(completed.suffix(DoctorReport.chartCycles))
-        let lengths = charted.map(\.length)
-        let averageCycle = lengths.isEmpty ? nil : Double(lengths.reduce(0, +)) / Double(lengths.count)
 
         let todayStart = calendar.startOfDay(for: today)
         let lastPeriodStart = periodStarts.last { $0 <= todayStart }
@@ -240,12 +251,11 @@ enum DoctorReportBuilder {
         return DoctorReport(
             cycleLengths: charted.map(\.length),
             cycleStarts: charted.map(\.start),
-            averageCycle: averageCycle,
             periodStarts: periodStarts,
             lastPeriodStart: lastPeriodStart,
             cycles: rows,
             topSymptoms: topSymptoms(in: counted, calendar: calendar),
-            hasEnoughData: completed.count >= DoctorReport.minimumCycles,
+            hasEnoughData: charted.filter { $0.length <= FlowInsights.longGap }.count >= DoctorReport.minimumCycles,
             longCycleIndexes: Set(charted.enumerated().filter { $0.element.length > DoctorReport.longCycleDays }.map(\.offset)),
             shortCycleIndexes: Set(charted.enumerated().filter { $0.element.length < DoctorReport.shortCycleDays }.map(\.offset)),
             menopause: mode == .menopause
@@ -390,8 +400,8 @@ enum DoctorReportBuilder {
     }
 
     /// Days each Medication tag was logged, most first, then by label.
-    static func medicines(in events: [Event], limit: Int = 6, calendar: Calendar = .current) -> [SymptomCount] {
-        dayCounts(in: events, limit: limit, calendar: calendar) { raw in
+    static func medicines(in events: [Event], calendar: Calendar = .current) -> [SymptomCount] {
+        dayCounts(in: events, limit: .max, calendar: calendar) { raw in
             raw.hasPrefix(TagCategory.medication.rawValue + ":") ? TagParser.label(for: raw) : nil
         }
     }
@@ -415,22 +425,25 @@ enum DoctorReportBuilder {
     /// night sweats, poor sleep and medicines use the same rolling weeks. `events` includes archived ones.
     static func makeMenopause(events: [Event], today: Date, calendar: Calendar = .current,
                               includeMedicines: Bool = true) -> MenopauseReport {
+        // Merging an old backup can leave an archived event live as well.
+        var seen = Set<String>()
+        let events = events.filter { seen.insert($0.id).inserted }
         let todayStart = calendar.startOfDay(for: today)
         let yearAgo = calendar.date(byAdding: .month, value: -MenopauseInsights.monthsGoal, to: todayStart) ?? todayStart
         let weeksAgo = calendar.date(byAdding: .day, value: 1 - 7 * MenopauseInsights.weeks, to: todayStart) ?? todayStart
+        let insights = MenopauseInsights.make(events: events, today: today, calendar: calendar)
+        let bleedingAfter = insights.lastPeriod.flatMap {
+            calendar.date(byAdding: .day, value: FlowInsights.flowDays.upperBound - 1, to: $0)
+        } ?? yearAgo
         let bleeding = events.filter { event in
             let day = calendar.startOfDay(for: event.date)
-            return day > yearAgo && day <= todayStart
+            return day > bleedingAfter && day <= todayStart
                 && !Set(TagParser.split(event.tags)).isDisjoint(with: [FlowInsights.flowTag, spottingTag])
         }
         let recent = events.filter { (weeksAgo...todayStart).contains(calendar.startOfDay(for: $0.date)) }
-        let insights = MenopauseInsights.make(events: events, today: today, calendar: calendar)
-        // The start she logged, not `insights.lastPeriod`: that is the last period day, which the app may have filled in.
-        let lastStart = periodStarts(in: events.filter { $0.effectiveMode != .menopause }, calendar: calendar).last { $0 <= todayStart }
-        let months = lastStart.flatMap { calendar.dateComponents([.month], from: $0, to: todayStart).month } ?? 0
         return MenopauseReport(
-            lastPeriod: lastStart,
-            monthsSinceLastPeriod: max(0, months),
+            lastPeriod: insights.lastPeriod,
+            monthsSinceLastPeriod: insights.monthsSinceLastPeriod,
             hotFlashesPerWeek: insights.hotFlashesPerWeek,
             nightSweatsPerWeek: weeklyCounts(of: MenopauseReport.nightSweatsLabel, in: events, today: today, calendar: calendar),
             poorSleepPerWeek: weeklyCounts(of: MenopauseReport.poorSleepLabel, in: events, today: today, calendar: calendar),

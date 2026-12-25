@@ -35,6 +35,9 @@ struct FlowInsights: Equatable {
     /// One unusual cycle says little; a topic needs at least this many.
     static let repeatedCycles = 2
     static let minimumForRange = 3
+    /// One heavy day in a period is common, so a cycle needs this many before Heavy is worth a look. The owner's
+    /// choice (2026-12-24), not a medical limit: heavy is judged by the person.
+    static let repeatedHeavyDays = 2
 
     /// The last finished cycles, oldest first (`CycleHistory`).
     let cycles: [Cycle]
@@ -75,6 +78,8 @@ struct FlowInsights: Equatable {
     /// A gap this long may only mean that a period was not logged.
     var mayHaveSkippedLogging: Bool { cycles.contains { $0.length > Self.longGap } }
 
+    private var longGaps: Int { cycles.filter { $0.length > Self.longGap }.count }
+
     /// Shortest to longest, leaving out gaps that may only be missed logging.
     var range: Int? {
         let lengths = cycles.map(\.length).filter { $0 <= Self.longGap }
@@ -87,7 +92,7 @@ struct FlowInsights: Equatable {
         Topic.allCases.filter { topic in
             switch topic {
             case .heavy:
-                return heavyCycles >= Self.repeatedCycles
+                return cycles.filter { $0.heavyDays >= Self.repeatedHeavyDays }.count >= Self.repeatedCycles
             case .light:
                 return !rangesDoNotApply && cycles.filter(\.isLightOnly).count >= Self.repeatedCycles
             case .long:
@@ -114,10 +119,14 @@ struct FlowInsights: Equatable {
         case .heavy: return "You marked Heavy in \(heavyCycles) of \(lastCycles)."
         case .light: return "You marked only Light in \(cycles.filter(\.isLightOnly).count) of \(lastCycles)."
         case .long:
-            if mayHaveSkippedLogging { return "One gap between periods was over \(Self.longGap) days. Ignore this if you skipped logging." }
-            return "\(cycles.filter { $0.length > Self.longestUsual }.count) of \(lastCycles) were over \(Self.longestUsual) days."
+            let long = cycles.filter { $0.length > Self.longestUsual && $0.length <= Self.longGap }.count
+            let gap = (longGaps == 1 ? "One gap" : "\(longGaps) gaps") + " between periods "
+                + (longGaps == 1 ? "was" : "were") + " over \(Self.longGap) days."
+            if mayHaveSkippedLogging, long < Self.repeatedCycles { return gap + " Ignore this if you skipped logging." }
+            let repeated = "\(long) of \(lastCycles) were over \(Self.longestUsual) days."
+            return mayHaveSkippedLogging ? "\(repeated) \(gap) That part may only be skipped logging." : repeated
         case .short: return "\(cycles.filter { $0.length < Self.shortestUsual }.count) of \(lastCycles) were under \(Self.shortestUsual) days."
-        case .irregular: return "Your shortest and longest cycles were \(range ?? 0) days apart."
+        case .irregular: return (mayHaveSkippedLogging ? "Without the long gap, your" : "Your") + " shortest and longest cycles were \(range ?? 0) days apart."
         }
     }
 
@@ -125,6 +134,8 @@ struct FlowInsights: Equatable {
     var summary: String {
         guard hasEnough else { return "Not enough to go on yet. Mark Light or Heavy when you log Flow." }
         if let first = worthALook.first { return sentence(for: first) }
+        // Still a plain fact, without the badge.
+        if heavyCycles >= Self.repeatedCycles { return sentence(for: .heavy) }
         return "\(lengthText) from one period start to the next."
     }
 

@@ -122,6 +122,10 @@ final class DoctorReportTests: XCTestCase {
         let r = report(events: current, blocks: blocks)
         XCTAssertEqual(r.cycleLengths, [119, 28])
         XCTAssertEqual(r.longCycleIndexes, [0])
+        XCTAssertEqual(r.averageCycle, 28, "119 days may only be a period that was not logged")
+        XCTAssertEqual(r.longestCycle, 28)
+        XCTAssertTrue(r.hasLongGap)
+        XCTAssertFalse(r.hasEnoughData, "an average needs two cycles that are not gaps")
     }
 
     func testChartAndAverageBothUseTheLastSixCycles() throws {
@@ -216,6 +220,30 @@ final class DoctorReportTests: XCTestCase {
         XCTAssertEqual(r.topSymptoms.first, SymptomCount(label: "Cramps", count: 2))
     }
 
+    func testACorrectedStartAndAMenopauseStretchAreNotCycles() {
+        let blocks = [block(start: date(2026, 1, 1), length: 28), block(events: [menstrual(date(2026, 1, 29))]),
+                      block(start: date(2026, 2, 7), length: 28)]
+        let meno = Event(eventType: .follicular, date: date(2026, 5, 1), note: "", tags: "Menopause:Hot Flashes", mode: .menopause)
+        let r = report(events: [meno, menstrual(date(2026, 9, 1)), menstrual(date(2026, 9, 29))], blocks: blocks)
+        XCTAssertEqual(r.cycleLengths, [37, 28], "Jan 29 was logged again on Feb 7, and Feb 7 to Sep 1 was tracked in Menopause mode")
+    }
+
+    func testAShortCycleSheConfirmedStaysInTheReport() {
+        let first = block(start: date(2026, 1, 1), length: 28)
+        let short = block(events: Array(CycleGenerator.events(startDate: date(2026, 1, 29), cycleLength: 28).prefix(12)))
+        let r = report(events: [menstrual(date(2026, 2, 10))], blocks: [first, short])
+        XCTAssertEqual(r.cycleLengths, [28, 12])
+    }
+
+    func testARestoredDuplicateCountsOnce() throws {
+        let entry = Event(eventType: .follicular, date: date(2026, 10, 13), note: "", tags: "Menopause:Hot Flashes", mode: .menopause)
+        let m = try XCTUnwrap(report(events: [entry], blocks: [block(events: [entry], mode: .menopause)], mode: .menopause).menopause)
+        XCTAssertEqual(m.hotFlashesPerWeek.reduce(0, +), 1)
+        let text = try pageText(DoctorReportPDFRenderer(today: today).renderMenopause(m, paper: .letter, name: nil, birthDate: nil))
+        XCTAssertEqual(m.monthsText, "-", "no period was ever logged")
+        XCTAssertTrue(text.contains("Bleeding logged, last 12 months"), text)
+    }
+
     func testMedicinesFollowTheirSwitch() throws {
         let blocks = [tagged(start: date(2026, 9, 7), length: 28, [0: "Medication:Ibuprofen", 1: "Medication:Ibuprofen, Medication:Iron Supplement"])]
         let current = CycleGenerator.events(startDate: date(2026, 10, 5), cycleLength: 28)
@@ -243,7 +271,7 @@ final class DoctorReportTests: XCTestCase {
         let old = tagged(start: date(2025, 1, 6), length: 28, [0: "Symptom:Flow"])
         let entry = Event(eventType: .follicular, date: date(2026, 9, 30), note: "", tags: "Symptom:Spotting, Medication:Vitamin D", mode: .menopause)
         let m = try XCTUnwrap(report(events: [entry], blocks: [old], mode: .menopause).menopause)
-        XCTAssertEqual(m.bleedingDays, [date(2026, 9, 30)], "only the last 12 months")
+        XCTAssertEqual(m.bleedingDays, [date(2026, 9, 30)], "after the last period, not the period itself")
         XCTAssertEqual(m.medicines, [SymptomCount(label: "Vitamin D", count: 1)])
         XCTAssertEqual(m.lastPeriod, date(2025, 1, 6), "the logged start, found in an archived cycle, not the last filled-in day")
         XCTAssertEqual(m.monthsSinceLastPeriod, 21)
@@ -254,10 +282,10 @@ final class DoctorReportTests: XCTestCase {
     /// The fullest page in every size, and PNGs for review when a folder is given.
     func testTheFullestReportKeepsItsFooterClear() throws {
         let tags = ["Cramps", "Headache", "Fatigue", "Nausea", "Bloating", "Breast Tenderness"].map { "Symptom:\($0)" }
-            + ["Ibuprofen", "Naproxen", "Birth Control", "Iron Supplement", "Magnesium", "Vitamin D"].map { "Medication:\($0)" }
+            + ["Ibuprofen", "Naproxen", "Birth Control", "Iron Supplement", "Magnesium", "Vitamin D", "Acetaminophen", "Custom"].map { "Medication:\($0)" }
         var blocks: [ArchivedDataBlock] = []
-        var start = date(2026, 1, 1)
-        for (index, length) in [27, 95, 23, 41, 30, 26].enumerated() {
+        var start = date(2025, 10, 1)
+        for (index, length) in [27, 200, 23, 41, 30, 26].enumerated() {
             var events = CycleGenerator.events(startDate: start, cycleLength: min(length, 28))
             events[0].tags = (["Symptom:Flow"] + tags).joined(separator: ", ")
             events[0].setIntensity(.heavy, for: "Symptom:Flow")
@@ -270,18 +298,23 @@ final class DoctorReportTests: XCTestCase {
         let current = CycleGenerator.events(startDate: start, cycleLength: 28)
         let cycle = report(events: current, blocks: blocks)
         let hot = (0..<40).map { Event(eventType: .follicular, date: calendar.date(byAdding: .day, value: -$0, to: today)!, note: "",
-                                       tags: "Menopause:Hot Flashes, Menopause:Poor Sleep, \(tags[6]), \(tags[7]), Symptom:Spotting", mode: .menopause) }
+                                       tags: "Menopause:Hot Flashes, Menopause:Poor Sleep, \(tags.dropFirst(6).joined(separator: ", ")), Symptom:Spotting", mode: .menopause) }
         let menopause = report(events: hot, blocks: blocks, mode: .menopause)
-        let dir = ProcessInfo.processInfo.environment["RHYTHMX_SCREENSHOT_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        let dir = ProcessInfo.processInfo.environment["RHYTHMX_SCREENSHOT_DIR"]
+            .flatMap { $0.isEmpty ? nil : $0 }.map { URL(fileURLWithPath: $0, isDirectory: true) }
         for (kind, item) in [("cycle", cycle), ("menopause", menopause)] {
             for paper in PaperSize.allCases {
                 for orientation in PaperSize.Orientation.allCases {
                     let data = DoctorReportPDFRenderer(today: today).render(item, paper: paper, orientation: orientation, name: "Jane Example", birthDate: date(1990, 1, 1))
                     let page = try XCTUnwrap(PDFDocument(data: data)?.page(at: 0))
                     let bounds = page.bounds(for: .mediaBox)
+                    let text = (page.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                    // The end of the medicines list: cut off when the page is too short for it.
+                    XCTAssertTrue(text.contains(kind == "cycle" ? "1 more medicine is not listed" : "and 1 more"),
+                                  "\(kind) \(paper.rawValue) \(orientation.rawValue): \(text.suffix(300))")
                     let name = "report-\(kind)-\(paper.rawValue)-\(orientation.rawValue)"
                     // Nothing but the rule sits between the content and the disclaimer; PDF y runs upward.
-                    let gap = CGRect(x: 0, y: PDFDrawing.margin + 15, width: bounds.width, height: 6)
+                    let gap = CGRect(x: 0, y: PDFDrawing.margin + 15, width: bounds.width, height: 10)
                     XCTAssertEqual((page.selection(for: gap)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines), "", name)
                     if let dir {
                         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -534,7 +567,8 @@ final class DoctorReportTests: XCTestCase {
         XCTAssertTrue(text.contains("Cramps"))
         XCTAssertTrue(text.contains("Cycle by cycle"))
         XCTAssertTrue(text.contains("50"), "the long cycle's length is on the chart")
-        XCTAssertTrue(text.localizedCaseInsensitiveContains("long"), "a cycle over 38 days is marked long")
+        XCTAssertEqual(r.longCycleIndexes, [1])
+        XCTAssertNotNil(text.range(of: #"\blong\b"#, options: .regularExpression), "the mark under the bar, not Shortest to longest")
         XCTAssertTrue(text.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("Tracking tool, not medical advice."))
     }
 

@@ -80,7 +80,10 @@ final class InsightDetailContentTests: XCTestCase {
                 choices: [sweet, fatigue], patternPick: nil, leadingPicks: TagFormLogic.headlineSymptoms(for: phase),
                 shareKinds: allKinds)
             XCTAssertEqual(content.chips.count, 3)
-            for chip in content.chips { XCTAssertTrue(tile.body.contains(chip.value), "\(chip.value) not in \(tile.body)") }
+            // Ovulation names two symptoms, so her own history fills the last chip.
+            let named = TagFormLogic.headlineSymptoms(for: phase)
+            XCTAssertEqual(Array(content.chips.prefix(named.count)), named)
+            for pick in named { XCTAssertTrue(tile.body.contains(pick.value), "\(pick.value) not in \(tile.body)") }
         }
     }
 
