@@ -1,5 +1,5 @@
 //  CycleHistory.swift
-//  Her finished cycles, for "In your cycles" and "What your flow says". A finished cycle runs from one logged
+//  Her finished cycles, for the insight sheets and "What your flow says". A finished cycle runs from one logged
 //  period start to the next, so a late cycle has its real length even when nothing was logged on the late days.
 //  The running cycle is never counted. Pure.
 
@@ -26,14 +26,13 @@ struct CycleHistory: Equatable {
     }
 
     static let maxCycles = 6
-    /// "In your cycles" says nothing about a pattern before this many finished cycles.
+    /// Nothing is said about a pattern before this many finished cycles.
     static let minimumCycles = 3
 
     /// The last `maxCycles` finished cycles, oldest first.
     let cycles: [Cycle]
 
     var hasEnough: Bool { cycles.count >= Self.minimumCycles }
-    var cyclesNeeded: Int { max(0, Self.minimumCycles - cycles.count) }
 
     /// - Parameters:
     ///   - events: every live event, `archivedBlocks` every block; Menopause data only marks stretches to skip.
@@ -95,9 +94,10 @@ struct CycleHistory: Equatable {
             && menopauseDays.contains { $0 > start && $0 < next }
     }
 
-    // MARK: - In your cycles
+    // MARK: - What she logged
 
-    /// The tags counted under `pick`: the same feeling logged under another name, retired tags included.
+    /// The tags counted under `pick`: the same feeling logged under another name, retired tags included. Never an
+    /// intimacy tag: those stay private.
     static func counted(as pick: TagPick) -> Set<String> {
         let others: [String]
         switch pick.raw {
@@ -105,7 +105,6 @@ struct CycleHistory: Equatable {
         case EnergyHistory.increased.raw: others = ["Mood:Energetic"]
         case "Symptom:Food Cravings":
             others = (TagLibrary.tags[.dietary] ?? []).filter { $0.hasSuffix("Craving") }.map { "\(TagCategory.dietary.rawValue):\($0)" }
-        case "Symptom:Higher Libido":     others = ["Intimacy:High Libido"]
         case "Symptom:Bloating":          others = ["Symptom:Water Retention"]
         case "Symptom:Cramps":            others = ["Symptom:Mild Cramping"]
         default:                          others = []
@@ -127,24 +126,61 @@ struct CycleHistory: Equatable {
         }
     }
 
-    /// "your last 4 cycles", "your last cycle".
-    var lastCyclesText: String { cycles.count == 1 ? "your last cycle" : "your last \(cycles.count) cycles" }
+    /// The days `pick` was logged on over the finished cycles, as days of a cycle of `length` days: each keeps
+    /// its place within its phase, so cycles of different lengths line up. Sorted, one per day.
+    func days(for pick: TagPick, inCycleOf length: Int) -> [Int] {
+        placedDays(for: Self.counted(as: pick), inCycleOf: length).reduce(into: Set<Int>()) { $0.formUnion($1) }.sorted()
+    }
 
-    static func hitsText(_ hits: [Bool]) -> String {
-        let count = hits.filter { $0 }.count
-        return hits.count == 1 ? "\(count) of your last cycle" : "\(count) of your last \(hits.count) cycles"
+    /// The same, apart for each finished cycle, oldest first.
+    func placedDays(for raws: Set<String>, inCycleOf length: Int) -> [Set<Int>] {
+        let target = CycleGenerator.phaseRanges(cycleLength: length)
+        return cycles.map { cycle in
+            let own = CycleGenerator.phaseRanges(cycleLength: cycle.length)
+            var result = Set<Int>()
+            for entry in cycle.entries where raws.contains(entry.raw) {
+                guard let from = own.first(where: { $0.0 == entry.phase })?.1,
+                      let to = target.first(where: { $0.0 == entry.phase })?.1, !to.isEmpty else { continue }
+                let place = from.count > 1 ? Double(entry.day - 1 - from.lowerBound) / Double(from.count - 1) : 0
+                let offset = (min(max(place, 0), 1) * Double(to.count - 1)).rounded()
+                result.insert(to.lowerBound + Int(offset) + 1)
+            }
+            return result
+        }
+    }
+
+    /// `picks` with the ones logged in the most cycles, in `phase`, first. Below `minimumCycles` the order stays.
+    func ranked(_ picks: [TagPick], in phase: Event.EventType) -> [TagPick] {
+        guard hasEnough else { return picks }
+        let counts = picks.map { pick in hits(for: pick, in: phase).filter { $0 }.count }
+        return picks.indices.sorted { counts[$0] != counts[$1] ? counts[$0] > counts[$1] : $0 < $1 }.map { picks[$0] }
+    }
+
+    /// The Possible today headline from her own logs; nil below `minimumCycles` or when none of `picks` came up.
+    func possibleLine(_ picks: [TagPick], in phase: Event.EventType) -> String? {
+        guard hasEnough, let top = ranked(picks, in: phase).first else { return nil }
+        let count = hits(for: top, in: phase).filter { $0 }.count
+        guard count > 0 else { return nil }
+        return "You logged \(top.value) in this phase in \(count == cycles.count ? "all" : "\(count)") of \(lastCyclesText)."
+    }
+
+    /// "your last 4 cycles", "your last cycle".
+    var lastCyclesText: String { Self.lastCyclesText(cycles.count) }
+
+    static func lastCyclesText(_ count: Int) -> String { count == 1 ? "your last cycle" : "your last \(count) cycles" }
+
+    /// "2 more finished cycles to go. ", then what will show.
+    static func neededLine(finished: Int, then: String) -> String {
+        let needed = max(0, minimumCycles - finished)
+        return "\(needed) more finished \(needed == 1 ? "cycle" : "cycles") to go. \(then)"
     }
 }
 
-/// "In your cycles" on the Your energy sheet: low and high energy days, and the hormone line under them.
+/// Your energy: low and high energy days, and the hormone line under them.
 enum EnergyHistory {
     static let fatigue = TagPick(category: .symptom, value: "Fatigue")
     static let increased = TagPick(category: .symptom, value: "Increased Energy")
     static let picks = [fatigue, increased]
-
-    /// What a row is called: it counts more tags than the one it offers to log.
-    static func title(for pick: TagPick) -> String { pick == fatigue ? "Low energy" : "High energy" }
-    static let countNote = "Low energy counts Fatigue, Tired and Low Energy. High energy counts Increased Energy and Energetic."
 
     /// Low and high energy days in a phase over the finished cycles.
     struct Counts: Codable, Equatable {
@@ -195,6 +231,6 @@ enum EnergyHistory {
         case .ovulation:  hormones = "LH usually surges just before ovulation."
         case .luteal:     hormones = "Progesterone usually rises after ovulation, then falls before a period."
         }
-        return hormones + " This does not show how much energy you will have."
+        return hormones
     }
 }

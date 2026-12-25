@@ -1,7 +1,7 @@
 //  InsightRevealViews.swift
 //  The moving parts of the daily insight pull-up: the text that reveals line by line under a soft shimmer
 //  (a TextRenderer over the real line layout), the "Where you are" chart whose curves draw themselves left to
-//  right and whose marker glows, the breathing moon in the header and the sheet's aura background. Every part
+//  right and whose marker glows, and the sheet's aura background. Every part
 //  takes its moment from `InsightReveal`, so a screenshot can render any point of the animation.
 
 import Charts
@@ -153,6 +153,12 @@ struct InsightCurveChart: View {
                 Chart {
                     // Dense LineMark samples (LinePlot needs iOS 18).
                     ForEach(Self.sampleDays(length), id: \.self) { d in
+                        LineMark(x: .value("Day", d), y: .value("Level", HormoneCurve.level(.fsh, day: d, length: length)),
+                                 series: .value("Hormone", "FSH"))
+                            .foregroundStyle(by: .value("Hormone", "FSH"))
+                    }
+                    .lineStyle(HormoneCurve.Hormone.fsh.stroke())
+                    ForEach(Self.sampleDays(length), id: \.self) { d in
                         LineMark(x: .value("Day", d), y: .value("Level", HormoneCurve.level(.lh, day: d, length: length)),
                                  series: .value("Hormone", "LH"))
                             .foregroundStyle(by: .value("Hormone", "LH"))
@@ -172,7 +178,7 @@ struct InsightCurveChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 2.6, lineCap: .round))
                 }
                 .chartForegroundStyleScale(["LH": DS.Color.phase3, "Estrogen": DS.Color.phase2,
-                                            "Progesterone": DS.Color.accent])
+                                            "Progesterone": DS.Color.accent, "FSH": HormoneCurve.Hormone.fsh.color])
                 .chartScaled(x: xDomain, y: Self.yDomain)
                 .mask(alignment: .leading) {
                     GeometryReader { geo in
@@ -213,7 +219,7 @@ struct InsightCurveChart: View {
                 Text("\(length)")
             }
             .font(.caption2)
-            .foregroundColor(DS.Color.secondaryText)
+            .foregroundColor(DS.Color.auraSecondaryText)
             .accessibilityHidden(true)
 
             legend
@@ -223,25 +229,16 @@ struct InsightCurveChart: View {
     }
 
     private var legend: some View {
-        HStack(spacing: 14) {
-            legendItem("Progesterone", color: DS.Color.accent, dashed: false)
-            legendItem("Estrogen", color: DS.Color.phase2, dashed: false)
-            legendItem("LH", color: DS.Color.phase3, dashed: true)
+        FlowLayout(spacing: 12) {
+            ForEach(HormoneCurve.Hormone.allCases, id: \.self) { hormone in
+                HStack(spacing: 5) {
+                    HormoneKey(hormone: hormone)
+                    Text(hormone.name)
+                }
+            }
         }
         .font(.caption)
         .foregroundColor(DS.Color.primaryText)
-    }
-
-    private func legendItem(_ title: String, color: Color, dashed: Bool) -> some View {
-        HStack(spacing: 5) {
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 1.5))
-                path.addLine(to: CGPoint(x: 16, y: 1.5))
-            }
-            .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: dashed ? .butt : .round, dash: dashed ? [4, 2] : []))
-            .frame(width: 16, height: 3)
-            Text(title)
-        }
     }
 
     private func trend(_ weeks: [Int]) -> some View {
@@ -264,7 +261,7 @@ struct InsightCurveChart: View {
                 Text("This week")
             }
             .font(.caption2)
-            .foregroundColor(DS.Color.secondaryText)
+            .foregroundColor(DS.Color.auraSecondaryText)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Hot flashes in each of the last 8 weeks: \(weeks.map(String.init).joined(separator: ", ")). This week \(weeks.last ?? 0).")
@@ -283,61 +280,53 @@ private extension View {
     }
 }
 
-// MARK: - Moon
-
-/// The day's phase moon, drifting and breathing in its glow. Still with Reduce Motion.
-struct BreathingMoonBadge: View {
-    let phase: Event.EventType?
-    var size: CGFloat = 56
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let color = phase?.defaultPhaseColor ?? DS.Color.accent
-        let moon = ZStack {
-            Circle()
-                .fill(RadialGradient(colors: [DS.Color.moon.opacity(0.7), DS.Color.moon.opacity(0)],
-                                     center: .center, startRadius: 0, endRadius: size * 0.62))
-                .frame(width: size * 1.25, height: size * 1.25)
-            Circle()
-                .fill(DS.Color.cardBackground.opacity(0.55))
-                .overlay(Circle().strokeBorder(color.opacity(0.6), lineWidth: 1))
-                .frame(width: size * 0.74, height: size * 0.74)
-            MoonPhaseView(phase: phase?.moonPhase ?? .full, color: color, size: size * 0.74)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-
-        if reduceMotion {
-            moon
-        } else {
-            moon.phaseAnimator([false, true]) { content, up in
-                content
-                    .scaleEffect(up ? 1.04 : 1)
-                    .offset(y: up ? -2 : 1)
-            } animation: { _ in .easeInOut(duration: 3) }
-        }
-    }
-}
-
 // MARK: - Background
 
-/// The sheet's background: the page colour under a wash of the phase colour, and a few glints.
+/// The sheet's background: the page's Phase Aura, still, in the colours of the phase.
 struct InsightSheetBackground: View {
     let phase: Event.EventType?
 
     var body: some View {
-        let tint = phase?.defaultPhaseColor ?? DS.Color.accent
-        ZStack(alignment: .top) {
-            DS.Color.pageBackground
-            LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.06), .clear], startPoint: .top, endPoint: .center)
+        PhaseAuraBackground()
+            .environment(\.auraPhase, phase)
+            .ignoresSafeArea()
+    }
+}
+
+/// Behind the sheet's content and scrolling with it: a few glints around the disc, clear of the words, and on light
+/// pages the app's waves at the very end (dark pages have theirs in the aura).
+struct InsightSheetSky: View {
+    /// Without a disc only the glint beside the title is clear of the words.
+    let hasDisc: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(spacing: 0) {
             Canvas { ctx, size in
-                for (x, y, s) in [(0.76, 40.0, 5.0), (0.9, 92.0, 3.5), (0.1, 70.0, 4.0), (0.53, 22.0, 3.0)] {
-                    ctx.fill(AuraStarCanvas.glint(x: x * size.width, y: y, size: s), with: .color(DS.Color.moon.opacity(0.7)))
+                let color = colorScheme == .dark ? DS.Color.moon : .white
+                let glints = [(0.79, 58.0, 6.0), (0.072, 196, 7), (0.937, 214, 6), (0.063, 452, 6), (0.947, 440, 7)]
+                for (x, y, s) in glints.prefix(hasDisc ? 5 : 1) {
+                    ctx.fill(AuraStarCanvas.glint(x: x * size.width, y: y, size: s), with: .color(color.opacity(0.9)))
                 }
             }
-            .frame(height: 140)
+            .frame(height: 480)
+            Spacer(minLength: 0)
+            if colorScheme == .light {
+                WaveBackground()
+                    .frame(height: 190)
+                    .overlay(alignment: .bottom) { sea.frame(height: 500).offset(y: 500) }
+                    .opacity(0.4)
+            }
         }
-        .ignoresSafeArea()
         .accessibilityHidden(true)
+    }
+
+    /// The waves' colour carried on under the home indicator and when the page is pulled past its end.
+    private var sea: some View {
+        ZStack {
+            DS.Color.waveBack.opacity(WaveBackground.opacities[0])
+            DS.Color.waveMid.opacity(WaveBackground.opacities[1])
+            DS.Color.waveFront.opacity(WaveBackground.opacities[2])
+        }
     }
 }

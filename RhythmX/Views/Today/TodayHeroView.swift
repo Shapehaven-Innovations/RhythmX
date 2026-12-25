@@ -57,12 +57,11 @@ struct TodayHeroView: View {
     // MARK: - Ring and disc
 
     private func ring<Content: View>(size: CGFloat, disc: CGFloat, @ViewBuilder content: () -> Content) -> some View {
-        let glow = DS.Color.solid(palette.glow)
-        return ZStack {
+        ZStack {
             // Glow and disc breathe together, slowly, on the 15 fps clock (still when motion is off).
             TimelineView(.animation(minimumInterval: AmbientMotion.minimumInterval, paused: !ambientMotion)) { timeline in
                 let t: Double? = ambientMotion ? timeline.date.timeIntervalSinceReferenceDate : nil
-                discView(diameter: disc, glow: glow, breath: AmbientMotion.breath(at: t))
+                MoonDisc(diameter: disc, palette: palette, breath: AmbientMotion.breath(at: t))
             }
 
             Group {
@@ -73,24 +72,6 @@ struct TodayHeroView: View {
 
             content()
         }
-    }
-
-    private func discView(diameter: CGFloat, glow: Color, breath: Double) -> some View {
-        let colors: [Color] = [DS.Color.solid(palette.discLight), DS.Color.solid(palette.discBody),
-                               DS.Color.solid(RGB.mix(palette.discBody, palette.glow, 0.16))]
-        let fill = RadialGradient(colors: colors, center: UnitPoint(x: 0.36, y: 0.28), startRadius: 0,
-                                  endRadius: diameter * 0.78)
-        let highlight = LinearGradient(colors: [CardSurface.highlight, .clear], startPoint: .top, endPoint: .center)
-        let glowOpacity: Double = 0.30 + 0.12 * breath
-        let glowRadius: CGFloat = 26 + 8 * CGFloat(breath)
-        let scale: CGFloat = 1 + 0.03 * CGFloat(breath)
-        return Circle()
-            .fill(fill)
-            .overlay(Circle().strokeBorder(DS.Color.solid(palette.disc).opacity(0.7), lineWidth: 1.5))
-            .overlay(Circle().strokeBorder(highlight, lineWidth: 1))
-            .frame(width: diameter, height: diameter)
-            .shadow(color: glow.opacity(glowOpacity), radius: glowRadius)
-            .scaleEffect(scale)
     }
 
     private struct Arc: Identifiable {

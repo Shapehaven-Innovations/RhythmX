@@ -148,6 +148,7 @@ struct LogPeriodSheet: View {
             myEvents.replaceAll(plan.events)
         }
         myEvents.reloadCalendarIcons()
+        NotificationScheduler.updateCycleReminders(events: myEvents, archived: archivedDataStore, settings: appSettings)
         onLogged()
         dismiss()
     }

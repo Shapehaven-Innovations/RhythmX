@@ -1,7 +1,7 @@
 //
 //  SettingsCycleInfoView.swift
 //  The Cycles tab: the current cycle, Log period (the same sheet as the moon on Today), the Past cycles
-//  inline with a link to the full list, and the phases guide. Menopause has no periods to log, so it keeps
+//  inline with a link to the full list, what her period may be telling her, and the phases guide. Menopause has no periods to log, so it keeps
 //  its own "Start a fresh stretch" card instead.
 //
 
@@ -33,6 +33,10 @@ struct SettingsCycleInfoView: View {
                     if isMenopause { freshStretchCard } else { logPeriodCard }
 
                     pastCyclesSection
+
+                    if !isMenopause {
+                        PeriodSignsCard(insights: FlowInsights.make(events: eventStore.events, archivedBlocks: archivedDataStore.archivedBlocks))
+                    }
 
                     NavigationLink { PhasesFactsView() } label: {
                         row("Learn about phases", trailing: nil, moon: .full)

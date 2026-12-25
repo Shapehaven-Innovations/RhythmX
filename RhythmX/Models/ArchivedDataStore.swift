@@ -5,7 +5,6 @@
 //  Created by user on 1/31/25.
 //
 import Foundation
-import UserNotifications
 
 @MainActor
 class ArchivedDataStore: ObservableObject {
@@ -136,14 +135,6 @@ class ArchivedDataStore: ObservableObject {
         if !hasPrompted {
             UserDefaults.standard.set(true, forKey: "hasPromptedNotifications")
             NotificationCenter.default.post(name: .rhythmxPromptNotifications, object: nil)
-        }
-
-        // Reschedule reminders if notifications are enabled
-        let enabled = UserDefaults.standard.bool(forKey: "notificationsEnabled")
-        let dayBefore = UserDefaults.standard.bool(forKey: "notifyDayBefore")
-        let dayOf = UserDefaults.standard.bool(forKey: "notifyDayOf")
-        if enabled, let predicted = CyclePredictionService.predictedStartDate(from: cycleBlocks) {
-            NotificationScheduler.scheduleCycleReminders(for: predicted, dayBefore: dayBefore, dayOf: dayOf)
         }
     }
 

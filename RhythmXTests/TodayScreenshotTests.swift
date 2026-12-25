@@ -149,6 +149,39 @@ final class TodayScreenshotTests: XCTestCase {
                  folder: folder, wait: 1.4)
     }
 
+    /// Today down to the temperature card, with "Your phase now", in Cycle and Planning: four finished cycles and
+    /// none, light and dark, and full at an accessibility text size.
+    func testWritesTodayLearningCards() throws {
+        let folder = try screenshotFolder()
+        let settings = AppSettings()
+        let saved = (settings.trackingMode, settings.themeID)
+        defer {
+            settings.trackingMode = saved.0
+            settings.themeID = saved.1
+        }
+        settings.themeID = AppTheme.blush.id
+        let now = Date()
+        let rich = CycleFixture.rich(today: now)
+        let empty = CycleGenerator.events(startDate: Calendar.current.date(byAdding: .day, value: -21, to: now.startOfDay)!, cycleLength: 28)
+        for (data, events, archived) in [("full", rich.events, rich.blocks), ("empty", empty, [])] {
+            let store = EventStore(preview: true), archive = ArchivedDataStore()
+            store.events = events
+            archive.archivedBlocks = archived
+            for (suffix, style, size, mode) in [("light", UIUserInterfaceStyle.light, DynamicTypeSize.large, TrackingMode.cycle), ("dark", .dark, .large, .cycle),
+                                                ("light-ax3", .light, .accessibility3, .cycle), ("light", .light, .large, .planning)]
+            where size == .large || data == "full" {
+                settings.trackingMode = mode
+                let facts = InsightFacts.make(events: events, archivedBlocks: archived, mode: mode, today: now)
+                let view = TodayView(now: now, fixedInsights: TemplateInsightWriter().insights(for: facts))
+                    .environment(\.auraPhase, .luteal).dynamicTypeSize(size)
+                    .environmentObject(store).environmentObject(archive).environmentObject(settings)
+                    .environmentObject(FertileStore()).environmentObject(HealthSync())
+                try writeScreenshot(view, style: style, name: "new-today-\(mode.rawValue)-\(data)-\(suffix)", folder: folder,
+                                    height: size == .large ? 1500 : 1900, pages: size == .large ? 1 : 3)
+            }
+        }
+    }
+
     /// The paywall with real StoreKit products (local `RhythmX.storekit`), for App Store Connect review.
     func testWritesPaywallScreenshotForReview() async throws {
         guard let dir = ProcessInfo.processInfo.environment["RHYTHMX_SCREENSHOT_DIR"], !dir.isEmpty else {

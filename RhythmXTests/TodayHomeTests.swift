@@ -502,4 +502,32 @@ final class TodayHomeTests: XCTestCase {
         XCTAssertTrue(PeriodStartPlan.alreadyStartedToday(snapshot: snapshot(phase: .menstrual, day: 1)))
         XCTAssertFalse(PeriodStartPlan.alreadyStartedToday(snapshot: snapshot(phase: .menstrual, day: 2)))
     }
+
+    // MARK: The next period after Log Period
+
+    /// Two days before the estimate a new period is logged: the finished cycles alone still point at the old date.
+    func testTheNextPeriodFollowsACycleThatJustStarted() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let made = CycleFixture.make([28], runningStart: calendar.date(byAdding: .day, value: -26, to: today)!)
+        XCTAssertEqual(CyclePredictionService.daysUntilNextPeriod(events: made.events, archivedBlocks: made.blocks, today: today), 2)
+
+        let plan = PeriodStartPlan.make(events: made.events, start: today, cycleLength: 28)
+        let finished = ArchivedDataBlock(date: Date(), groupedEvents: Dictionary(grouping: plan.archive, by: \.eventType)
+            .map { .init(eventType: $0.key, events: $0.value) })
+        let blocks = made.blocks + [finished]
+        XCTAssertEqual(CyclePredictionService.daysUntilNextPeriod(events: plan.events, archivedBlocks: blocks, today: today), 28)
+        XCTAssertEqual(CyclePredictionService.nextPeriodStart(events: plan.events, archivedBlocks: blocks),
+                       calendar.date(byAdding: .day, value: 28, to: today))
+        let old = try XCTUnwrap(CyclePredictionService.predictedStartDate(from: blocks))
+        XCTAssertLessThan(calendar.dateComponents([.day], from: today, to: old).day!, 3, "the finished cycles alone say days, not weeks")
+        XCTAssertEqual(CyclePredictionService.nextPeriodStart(events: [], archivedBlocks: blocks), calendar.startOfDay(for: old),
+                       "with no running cycle the finished ones are used")
+        XCTAssertEqual(NotificationScheduler.cycleReminderDate(events: plan.events, archivedBlocks: blocks, mode: .cycle),
+                       calendar.date(byAdding: .day, value: 28, to: today))
+        XCTAssertNil(NotificationScheduler.cycleReminderDate(events: plan.events, archivedBlocks: blocks, mode: .menopause))
+        let morning = try XCTUnwrap(calendar.date(bySettingHour: 7, minute: 0, second: 0, of: today))
+        XCTAssertEqual(NotificationScheduler.reminderTime(on: today, now: morning)?.hour, 8, "opening the app that morning keeps the reminder")
+        XCTAssertNil(NotificationScheduler.reminderTime(on: today, now: morning.addingTimeInterval(7200)))
+    }
 }

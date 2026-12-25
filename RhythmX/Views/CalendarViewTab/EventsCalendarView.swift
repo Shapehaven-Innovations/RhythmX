@@ -13,7 +13,7 @@ struct EventsCalendarView: View {
     @State private var showExport = false
 
     private var daysUntilPrediction: Int? {
-        CyclePredictionService.daysUntilPrediction(from: archivedDataStore.cycleBlocks)
+        CyclePredictionService.daysUntilNextPeriod(events: eventStore.cycleEvents, archivedBlocks: archivedDataStore.cycleBlocks)
     }
 
     private var stats: InsightsViewModel.CycleStats {
@@ -109,11 +109,9 @@ struct EventsCalendarView: View {
                     NotificationScheduler.requestPermissionIfNeeded { granted in
                         if granted {
                             UserDefaults.standard.set(true, forKey: "notificationsEnabled")
-                            if let predicted = CyclePredictionService.predictedStartDate(from: archivedDataStore.cycleBlocks) {
-                                NotificationScheduler.scheduleCycleReminders(
-                                    for: predicted, dayBefore: true, dayOf: true
-                                )
-                            }
+                            NotificationScheduler.scheduleCycleReminders(
+                                events: eventStore.cycleEvents, archivedBlocks: archivedDataStore.cycleBlocks, mode: appSettings.trackingMode,
+                                dayBefore: true, dayOf: true)
                         }
                     }
                 }
