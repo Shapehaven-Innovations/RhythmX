@@ -95,7 +95,7 @@ final class RhythmXUITests: XCTestCase {
 
         modeRow("Planning", in: app).tap()
         XCTAssertTrue(app.buttons["Continue"].isEnabled)
-        app.buttons["Continue"].tap()
+        question.swipeLeft()   // the same swipe goes on once a mode is picked
         XCTAssertTrue(app.staticTexts["When did your last period start?"].waitForExistence(timeout: 10))
         app.terminate()
 

@@ -1,5 +1,5 @@
 //  OnboardingView.swift
-//  Five short pages, every one skippable: the welcome on the dark moon screen (with Restore from a Backup),
+//  Five short pages, all but the mode question skippable: the welcome on the dark moon screen (with Restore from a Backup),
 //  what you track (sets the mode), an optional last period start, the four phases, and the greeting with a
 //  permissions primer. Nothing asks iOS for anything until the person taps, and nothing here removes or
 //  replaces existing entries (`OnboardingPeriodStart`). Settings > Replay welcome shows it again; finishing a

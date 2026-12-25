@@ -12,6 +12,7 @@ struct TrackingModeOptions: View {
     let style: Style
     let onSelect: (TrackingMode) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: style == .cards ? 10 : 0) {
@@ -49,11 +50,16 @@ struct TrackingModeOptions: View {
 
     private func row(_ candidate: TrackingMode, selected: Bool) -> some View {
         HStack(spacing: 14) {
-            icon(candidate)
-                .frame(width: 46, height: 46)
-                .background(Circle().fill(DS.Color.accent.opacity(0.12)))
+            // The icon is decoration: at accessibility sizes the words get its room.
+            if !dynamicTypeSize.isAccessibilitySize {
+                icon(candidate)
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(DS.Color.accent.opacity(0.12)))
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(candidate.title).font(.headline).foregroundColor(DS.Color.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Text(candidate.subtitle).font(.subheadline).foregroundColor(DS.Color.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -67,6 +73,7 @@ struct TrackingModeOptions: View {
                 }
             }
             .frame(width: 26, height: 26)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 

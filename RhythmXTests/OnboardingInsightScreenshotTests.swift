@@ -102,6 +102,12 @@ final class OnboardingInsightScreenshotTests: XCTestCase {
         }
         settings.trackingMode = .cycle
         try snap(settingsTab().environment(\.dynamicTypeSize, .accessibility2), style: .light, name: "settings-ax2", folder: folder)
+        for style in [TrackingModeOptions.Style.cards, .rows] {
+            let rows = ScrollView { TrackingModeOptions(selection: .menopause, style: style) { _ in }.padding(DS.Spacing.lg) }
+                .defaultScrollAnchor(.bottom)
+                .environment(\.dynamicTypeSize, .accessibility5)
+            try snap(rows, style: .light, name: "mode-\(style)-ax5", folder: folder)
+        }
 
         // The pull-up.
         func store(for mode: TrackingMode) -> EventStore {
