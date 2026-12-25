@@ -118,7 +118,7 @@ struct AppEntry: App {
                 guard !AppEntry.isRunningTests else { return }
                 healthSync.bind(eventStore: myEvents, archivedDataStore: archivedDataStore, settings: appSettings)
                 calendarSync.bind(eventStore: myEvents, archivedDataStore: archivedDataStore, fertileStore: fertileStore,
-                                  settings: appSettings, purchaseStore: purchaseStore)
+                                  noteStore: noteStore, settings: appSettings, purchaseStore: purchaseStore)
                 await purchaseStore.load()
                 // Launch, after StoreKit has answered (`load` ends with `refreshEntitlements`): sync, or on a
                 // confirmed lapse past grace remove the app's events once and turn the switch off.
@@ -140,7 +140,8 @@ struct AppEntry: App {
                                      overrides: fertileStore.overrides, settings: appSettings,
                                      isPlus: purchaseStore.isPlus,
                                      verified: purchaseStore.entitlementVerifiedThisSession,
-                                     withinGrace: purchaseStore.isWithinPlusGrace)
+                                     withinGrace: purchaseStore.isWithinPlusGrace,
+                                     plan: CalendarSyncPlan(notes: noteStore, events: myEvents, settings: appSettings))
     }
 
     /// Takes the pending promoted purchase once the main UI is showing and opens the paywall for it. A product

@@ -274,6 +274,44 @@ struct NotificationScheduler {
         }
     }
 
+    // MARK: - Note reminders
+
+    static let notePrefix = "rhythmx.note."
+    /// iOS keeps 64 pending notifications per app; the rest are added as these fire and the app is opened.
+    static let maxNoteReminders = 20
+
+    /// 8:00 the day before `day`.
+    private static func noteFireDate(day: Date, calendar: Calendar) -> Date? {
+        calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: day))
+            .flatMap { calendar.date(bySettingHour: morningHour, minute: 0, second: 0, of: $0) }
+    }
+
+    /// Whether a reminder the day before `day` can still fire.
+    static func canRemind(day: Date, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        noteFireDate(day: day, calendar: calendar).map { $0 > now } ?? false
+    }
+
+    /// Pure: the soonest reminders still ahead. Neutral text with Lock Screen privacy on.
+    static func noteRequests(notes: [DayNote], now: Date = Date(), calendar: Calendar = .current,
+                             discreet: Bool = false) -> [UNNotificationRequest] {
+        notes.filter(\.remindsDayBefore)
+            .compactMap { note in
+                note.date(calendar: calendar).flatMap { noteFireDate(day: $0, calendar: calendar) }.map { (note: note, fire: $0) }
+            }
+            .filter { $0.fire > now }
+            .sorted { ($0.fire, $0.note.createdAt) < ($1.fire, $1.note.createdAt) }
+            .prefix(maxNoteReminders)
+            .compactMap { note, fire in
+                oneOffRequest(id: notePrefix + note.id.uuidString, title: discreet ? discreetTitle : "Tomorrow",
+                              body: discreet ? discreetReminderBody : note.text, date: fire, now: now, calendar: calendar)
+            }
+    }
+
+    /// Replaces the note reminders. Not tied to Plus: a reminder already set still fires after Plus ends.
+    static func scheduleNoteReminders(notes: [DayNote], discreet: Bool = isDiscreet()) {
+        replace(prefix: notePrefix, with: noteRequests(notes: notes, discreet: discreet))
+    }
+
     // MARK: - Everything at once
 
     /// Reschedules the fertile window, the weekly check-in and the Daily insights notes from the current

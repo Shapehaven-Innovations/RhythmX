@@ -20,6 +20,7 @@ struct NoteSheet: View {
     @EnvironmentObject private var noteStore: NoteStore
     @EnvironmentObject private var purchaseStore: PurchaseStore
     @EnvironmentObject private var appSettings: AppSettings
+    @EnvironmentObject private var calendarSync: CalendarSync
     @Environment(\.dismiss) private var dismiss
 
     private let day: Date
@@ -28,6 +29,7 @@ struct NoteSheet: View {
     @State private var draft: DayNote
     @State private var confirmsDelete = false
     @State private var confirmsDiscard = false
+    @State private var remindersDenied = false
 
     /// The count shows once the limit is near.
     private static let countShownFrom = 180
@@ -55,6 +57,7 @@ struct NoteSheet: View {
                 if access == .edit {
                     noteCard
                     stickerCard
+                    if showsSwitches { switchesCard }
                     PrimaryButton(title: "Save note", action: save, isDisabled: !canSave)
                 } else {
                     readOnlyCard
@@ -172,6 +175,51 @@ struct NoteSheet: View {
         .buttonStyle(.plain)
         .accessibilityLabel(sticker.name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private var canRemind: Bool { NotificationScheduler.canRemind(day: day) }
+    private var isSyncing: Bool { appSettings.calendarSyncOn && calendarSync.hasAccess && !calendarSync.accessDenied }
+    private var showsSwitches: Bool { canRemind || isSyncing }
+
+    private var switchesCard: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            if canRemind {
+                switchRow("Remind me", "The day before, 8:00 AM", isOn: Binding(get: { draft.remindsDayBefore }, set: setReminder))
+                if remindersDenied {
+                    Text("Notifications are off for RhythmX. You can allow them in iPhone Settings.")
+                        .font(DS.Font.caption)
+                        .foregroundColor(DS.Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if canRemind && isSyncing { Divider() }
+            if isSyncing {
+                switchRow("Show in Apple Calendar", "Adds it to your RhythmX calendar", isOn: $draft.showsInAppleCalendar)
+            }
+        }
+        .cardStyle()
+    }
+
+    private func switchRow(_ title: String, _ detail: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(DS.Font.label.weight(.semibold)).foregroundColor(DS.Color.primaryText)
+                Text(detail).font(DS.Font.caption).foregroundColor(DS.Color.secondaryText)
+            }
+        }
+        .tint(DS.Color.accent)
+    }
+
+    /// Turning it on asks iOS first; refused, it goes back off and says why.
+    private func setReminder(_ isOn: Bool) {
+        draft.remindsDayBefore = isOn
+        remindersDenied = false
+        guard isOn else { return }
+        NotificationScheduler.requestPermissionIfNeeded { granted in
+            guard !granted else { return }
+            draft.remindsDayBefore = false
+            remindersDenied = true
+        }
     }
 
     private var readOnlyCard: some View {

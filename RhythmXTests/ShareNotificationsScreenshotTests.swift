@@ -141,7 +141,7 @@ final class ShareNotificationsScreenshotTests: XCTestCase {
                 .environment(\.auraPhase, .luteal)
                 .environmentObject(cycle).environmentObject(settings).environmentObject(ArchivedDataStore())
                 .environmentObject(FertileStore()).environmentObject(PurchaseStore(listensForUpdates: false))
-                .environmentObject(HealthSync()).environmentObject(CalendarSync())
+                .environmentObject(HealthSync()).environmentObject(CalendarSync()).environmentObject(NoteStore())
             try snap(settingsView, style: style, name: "settings--\(suffix)", folder: folder)
 
             // Every card, as the PNG that is shared.

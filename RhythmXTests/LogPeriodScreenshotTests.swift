@@ -208,6 +208,9 @@ final class LogPeriodScreenshotTests: XCTestCase {
         try snap(nextMonth(fertileDay), style: .dark, name: "calendar-forecast--eclipse-dark", folder: folder)
         settings.themeID = AppTheme.blush.id
 
+        let syncWasOn = settings.calendarSyncOn
+        settings.calendarSyncOn = true
+        defer { settings.calendarSyncOn = syncWasOn }
         // Notes: next month with stickers, a dot and two on one day, then the sheet with and without Plus.
         let trip = DayNote(on: shiftDay, text: "Beach trip\nPack supplies, just in case", sticker: .wave)
         notes.save(trip)
@@ -226,6 +229,7 @@ final class LogPeriodScreenshotTests: XCTestCase {
                 .environmentObject(notes)
                 .environmentObject(settings)
                 .environmentObject(store)
+                .environmentObject(CalendarSync(store: CalendarSyncPolicyTests.FakeStore()))
         }
         try snap(sheet(trip, isPlus: true), style: .light, name: "note-sheet--blush-light", folder: folder)
         try snap(sheet(nil, isPlus: true), style: .dark, name: "note-sheet--blush-dark", folder: folder)

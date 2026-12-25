@@ -10,6 +10,7 @@ struct SettingsView: View {
     @EnvironmentObject var fertileStore: FertileStore
     @EnvironmentObject var healthSync: HealthSync
     @EnvironmentObject var calendarSync: CalendarSync
+    @EnvironmentObject var noteStore: NoteStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.openURL) private var openURL
 
@@ -397,6 +398,7 @@ struct SettingsView: View {
                     calendarSymbolField("Period", default: DiscreetSymbols.defaultPeriod, $appSettings.calendarSyncSymbolPeriod)
                     calendarSymbolField("Fertile window", default: DiscreetSymbols.defaultFertileWindow, $appSettings.calendarSyncSymbolFertile)
                     calendarSymbolField("Phase start", default: DiscreetSymbols.defaultPhaseStart, $appSettings.calendarSyncSymbolPhase)
+                    calendarSymbolField("Note", default: DiscreetSymbols.defaultNote, $appSettings.calendarSyncSymbolNote)
                 }
                 Text(appSettings.calendarSyncDiscreet
                      ? "Discreet titles show only your symbols, for a calendar you share with someone else. Use 1 or 2 letters or digits, or one emoji. Leave a symbol blank to use the default."
@@ -482,7 +484,8 @@ struct SettingsView: View {
                                      overrides: fertileStore.overrides, settings: appSettings,
                                      isPlus: purchaseStore.isPlus,
                                      verified: purchaseStore.entitlementVerifiedThisSession,
-                                     withinGrace: purchaseStore.isWithinPlusGrace)
+                                     withinGrace: purchaseStore.isWithinPlusGrace,
+                                     plan: CalendarSyncPlan(notes: noteStore, events: myEvents, settings: appSettings))
     }
 
     // MARK: - Your data

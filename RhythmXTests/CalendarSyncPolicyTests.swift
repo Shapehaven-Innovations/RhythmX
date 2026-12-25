@@ -35,7 +35,7 @@ final class CalendarSyncPolicyTests: XCTestCase {
     private let standardKeys = ["calendarSyncOn", "calendarSyncDiscreet", "calendarSyncPeriodDays",
                                 "calendarSyncPredictedPeriod", "calendarSyncFertileWindow", "calendarSyncPhaseStarts",
                                 "calendarSyncPendingRemoval"]
-    private let groupKeys = ["calendarSyncSymbolPeriod", "calendarSyncSymbolFertile", "calendarSyncSymbolPhase"]
+    private let groupKeys = ["calendarSyncSymbolPeriod", "calendarSyncSymbolFertile", "calendarSyncSymbolPhase", "calendarSyncSymbolNote"]
     private var savedStandard: [String: Any] = [:]
     private var savedGroup: [String: Any] = [:]
 
@@ -61,9 +61,10 @@ final class CalendarSyncPolicyTests: XCTestCase {
 
     /// A Plus user, or a lapse the store has confirmed (StoreKit answered this session, past the grace period).
     private func reconcile(_ sync: CalendarSync, _ settings: AppSettings, isPlus: Bool,
-                           verified: Bool = true, withinGrace: Bool? = nil) async {
+                           verified: Bool = true, withinGrace: Bool? = nil, notes: [DayNote] = []) async {
         await sync.reconcile(events: cycle, archivedBlocks: [], overrides: FertileOverrides(), settings: settings,
-                             isPlus: isPlus, verified: verified, withinGrace: withinGrace ?? isPlus, today: today)
+                             isPlus: isPlus, verified: verified, withinGrace: withinGrace ?? isPlus,
+                             plan: CalendarSyncPlan(notes: notes), today: today)
     }
 
     private func action(isPlus: Bool, syncOn: Bool = true, hasAccess: Bool = true, verified: Bool = true,
@@ -93,12 +94,12 @@ final class CalendarSyncPolicyTests: XCTestCase {
         let store = FakeStore()
         let sync = CalendarSync(store: store)
         try await sync.sync(events: cycle, archivedBlocks: [], overrides: FertileOverrides(), options: SyncOptions(),
-                            discreet: false, today: today)
+                            discreet: false, plan: CalendarSyncPlan(), today: today)
         XCTAssertNil(sync.offDeviceNote)
 
         store.syncsOffDevice = true
         try await sync.sync(events: cycle, archivedBlocks: [], overrides: FertileOverrides(), options: SyncOptions(),
-                            discreet: false, today: today)
+                            discreet: false, plan: CalendarSyncPlan(), today: today)
         XCTAssertEqual(sync.offDeviceNote, CalendarSync.iCloudDisclosure)
         XCTAssertEqual(CalendarSync.iCloudDisclosure,
                        "Your calendars are stored in iCloud, so this calendar will sync through your iCloud account.")
@@ -338,5 +339,25 @@ final class CalendarSyncPolicyTests: XCTestCase {
 
         settings.calendarSyncSymbolPeriod = "  "
         XCTAssertEqual(settings.calendarSyncSymbols.period, "R", "blank falls back to the default")
+    }
+
+    // MARK: - Notes
+
+    func testNotesFollowTheSwitchAndTheLapse() async {
+        let store = FakeStore()
+        let sync = CalendarSync(store: store)
+        let settings = AppSettings()
+        let trip = DayNote(on: today, text: "Beach trip"), call = DayNote(on: today, text: "Call")
+        func titles() -> Set<String> { Set(store.items.filter { $0.key.hasPrefix("note-") }.map(\.title)) }
+
+        await reconcile(sync, settings, isPlus: true, notes: [trip, call])
+        XCTAssertEqual(titles(), [], "sync is off")
+        settings.calendarSyncOn = true
+        await reconcile(sync, settings, isPlus: true, notes: [trip, call])
+        XCTAssertEqual(titles(), ["Beach trip", "Call"], "notes made while it was off are sent")
+        await reconcile(sync, settings, isPlus: true, notes: [trip])
+        XCTAssertEqual(titles(), ["Beach trip"])
+        await reconcile(sync, settings, isPlus: false, notes: [trip])
+        XCTAssertTrue(store.items.isEmpty)
     }
 }

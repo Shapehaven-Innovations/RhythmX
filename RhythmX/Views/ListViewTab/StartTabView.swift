@@ -9,6 +9,7 @@ struct StartTabView: View {
     @EnvironmentObject var archivedDataStore: ArchivedDataStore
     @EnvironmentObject var appSettings: AppSettings
     @EnvironmentObject var fertileStore: FertileStore
+    @EnvironmentObject var noteStore: NoteStore
     @EnvironmentObject var purchaseStore: PurchaseStore
 
     /// A notification tap asked for the tag form on this category.
@@ -107,7 +108,17 @@ struct StartTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             refreshAuraPhase()
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { refreshAuraPhase() } }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            refreshAuraPhase()
+            // Only the soonest are scheduled, so the next ones move up here.
+            NotificationScheduler.scheduleNoteReminders(notes: noteStore.notes)
+        }
+        // The first value covers launch; later ones a saved, deleted or restored note.
+        .onReceive(noteStore.$notes) { NotificationScheduler.scheduleNoteReminders(notes: $0) }
+        .onChange(of: appSettings.dailyInsightsDiscreet) { _, discreet in
+            NotificationScheduler.scheduleNoteReminders(notes: noteStore.notes, discreet: discreet)
+        }
         .onChange(of: appSettings.themeID) { _, _ in AppGroup.reloadWidgets() }
         .alert("Data Error", isPresented: Binding(
             get: { persistenceErrorMessage != nil },
