@@ -58,6 +58,7 @@ final class BackupViewModelTests: XCTestCase {
             events: events,
             archived: archived,
             settings: settings,
+            notes: NoteStore(defaults: defaults),
             defaults: defaults,
             exportDirectory: exportDirectory,
             safetyDirectory: chosen ?? safetyDirectory,
@@ -406,5 +407,30 @@ final class BackupViewModelTests: XCTestCase {
         XCTAssertNil(model.preview)
         XCTAssertEqual(try model.restore(.replace), RestoreResult(eventsAdded: 0, blocksAdded: 0))
         XCTAssertEqual(events.events.map(\.id), ["phone"])
+    }
+
+    // MARK: - Notes
+
+    func testThePreRestoreCopyHoldsTheNotes() async throws {
+        let file = try await makeModel().createBackup(passphrase: nil)
+        NoteStore(defaults: defaults).save(DayNote(on: base, text: "Beach trip"))
+        let model = makeModel()
+        _ = try model.loadFile(file)
+        _ = try await model.unlock(passphrase: nil)
+        XCTAssertEqual(try model.restore(.replace).notesAdded, 0)
+        XCTAssertTrue(NoteStore(defaults: defaults).notes.isEmpty, "the file had none")
+        await model.refreshSavedCopies()
+        XCTAssertEqual(model.savedCopies.first?.preview?.noteCount, 1)
+    }
+
+    func testDoneMessageCountsNotes() {
+        func message(_ mode: RestoreMode, _ result: RestoreResult) -> String {
+            BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: false)
+        }
+        XCTAssertEqual(message(.merge, RestoreResult(eventsAdded: 0, blocksAdded: 0, notesAdded: 2)), "Added 2 notes.")
+        XCTAssertEqual(message(.merge, RestoreResult(eventsAdded: 3, blocksAdded: 1, notesAdded: 1)), "Added 3 entries, 1 cycle and 1 note.")
+        XCTAssertEqual(message(.merge, RestoreResult(eventsAdded: 3, blocksAdded: 1)), "Added 3 entries and 1 cycle.")
+        XCTAssertTrue(message(.replace, RestoreResult(eventsAdded: 3, blocksAdded: 1, notesAdded: 2))
+            .hasPrefix("Your data now matches the file: 3 entries, 1 cycle and 2 notes."))
     }
 }

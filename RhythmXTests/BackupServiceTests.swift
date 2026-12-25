@@ -20,6 +20,8 @@ final class BackupServiceTests: XCTestCase {
     private var events: EventStore!
     private var archived: ArchivedDataStore!
     private var settings: AppSettings!
+    private var notes: NoteStore!
+    private let noteSuite = "BackupServiceTests-notes"
 
     override func setUp() {
         super.setUp()
@@ -32,9 +34,11 @@ final class BackupServiceTests: XCTestCase {
         events = EventStore()
         archived = ArchivedDataStore()
         settings = AppSettings()
+        notes = NoteStore(defaults: UserDefaults(suiteName: noteSuite)!)
     }
 
     override func tearDown() {
+        UserDefaults(suiteName: noteSuite)?.removePersistentDomain(forName: noteSuite)
         AppGroup.defaults.removeObject(forKey: PersistenceKeys.events)
         AppGroup.defaults.removeObject(forKey: PersistenceKeys.archivedData)
         for key in groupSettingKeys { AppGroup.defaults.set(savedGroup[key], forKey: key) }
@@ -110,7 +114,7 @@ final class BackupServiceTests: XCTestCase {
             settings: backupSettings()
         )
 
-        let result = BackupService.restore(incoming, mode: .merge, events: events, archived: archived, settings: settings)
+        let result = BackupService.restore(incoming, mode: .merge, events: events, archived: archived, settings: settings, notes: notes)
 
         XCTAssertEqual(result, RestoreResult(eventsAdded: 2, blocksAdded: 1))
         XCTAssertEqual(Set(events.events.map(\.id)), ["x1", "x2", "n2", "n3"])
@@ -202,7 +206,7 @@ final class BackupServiceTests: XCTestCase {
             archivedBlocks: [],
             settings: backupSettings()
         )
-        let result = BackupService.restore(incoming, mode: .merge, events: events, archived: archived, settings: settings)
+        let result = BackupService.restore(incoming, mode: .merge, events: events, archived: archived, settings: settings, notes: notes)
         XCTAssertEqual(result, RestoreResult(eventsAdded: 0, blocksAdded: 0, eventsUpdated: 1))
         XCTAssertEqual(result.eventsAdded, 0, "a tag merge is not a new entry")
         XCTAssertEqual(RestoreResult(eventsAdded: 2, blocksAdded: 1).eventsUpdated, 0, "Replace reports no updates")
@@ -213,7 +217,7 @@ final class BackupServiceTests: XCTestCase {
         let before = settings.settingsSnapshot()
         let incoming = BackupPayload(events: [], archivedBlocks: [], settings: backupSettings(color: "#FFFFFF", notifications: true))
 
-        _ = BackupService.restore(incoming, mode: .merge, events: events, archived: archived, settings: settings)
+        _ = BackupService.restore(incoming, mode: .merge, events: events, archived: archived, settings: settings, notes: notes)
 
         XCTAssertEqual(settings.settingsSnapshot(), before)
         XCTAssertEqual(AppGroup.defaults.string(forKey: "phaseColor1"), "#AAAAAA")
@@ -241,7 +245,7 @@ final class BackupServiceTests: XCTestCase {
         )
 
         let themeBefore = settings.themeID
-        let result = BackupService.restore(incoming, mode: .replace, events: events, archived: archived, settings: settings)
+        let result = BackupService.restore(incoming, mode: .replace, events: events, archived: archived, settings: settings, notes: notes)
 
         XCTAssertEqual(result, RestoreResult(eventsAdded: 1, blocksAdded: 2))
         XCTAssertEqual(events.events.map(\.id), ["r1"])
@@ -275,7 +279,7 @@ final class BackupServiceTests: XCTestCase {
             archivedBlocks: [block(idC, daysAfter: 5)],
             settings: backupSettings(color: "#ABCDEF")
         )
-        _ = BackupService.restore(incoming, mode: .replace, events: events, archived: archived, settings: settings)
+        _ = BackupService.restore(incoming, mode: .replace, events: events, archived: archived, settings: settings, notes: notes)
 
         let reloadedEvents = EventStore()
         let reloadedArchive = ArchivedDataStore()
@@ -289,7 +293,7 @@ final class BackupServiceTests: XCTestCase {
             archivedBlocks: [block(idA, daysAfter: 70)],
             settings: backupSettings()
         )
-        _ = BackupService.restore(more, mode: .merge, events: reloadedEvents, archived: reloadedArchive, settings: settings)
+        _ = BackupService.restore(more, mode: .merge, events: reloadedEvents, archived: reloadedArchive, settings: settings, notes: notes)
         XCTAssertEqual(Set(EventStore().events.map(\.id)), ["p1", "p2"])
         XCTAssertEqual(ArchivedDataStore().archivedBlocks.map(\.id.uuidString), [idA, idC])
     }
@@ -311,7 +315,7 @@ final class BackupServiceTests: XCTestCase {
 
         XCTAssertThrowsError(try {
             let opened = try BackupFile.open(file, passphrase: "wrong")
-            _ = BackupService.restore(opened, mode: .replace, events: self.events, archived: self.archived, settings: self.settings)
+            _ = BackupService.restore(opened, mode: .replace, events: self.events, archived: self.archived, settings: self.settings, notes: notes)
         }()) { error in
             XCTAssertEqual(error as? BackupFileError, .wrongPassphrase)
         }
@@ -400,5 +404,57 @@ final class BackupServiceTests: XCTestCase {
         ))
         let empty = BackupService.preview(BackupPayload(events: [], archivedBlocks: [], settings: backupSettings()))
         XCTAssertEqual(empty, BackupPreview(cycleCount: 0, eventCount: 0, earliest: nil, latest: nil))
+    }
+
+    // MARK: - Notes
+
+    private func note(_ text: String, sticker: NoteSticker? = nil) -> DayNote {
+        DayNote(on: base, text: text, sticker: sticker, createdAt: base)
+    }
+
+    private func payload(notes: [DayNote]?) -> BackupPayload {
+        BackupPayload(events: [], archivedBlocks: [], settings: backupSettings(), notes: notes)
+    }
+
+    private func restore(_ payload: BackupPayload, _ mode: RestoreMode) -> RestoreResult {
+        BackupService.restore(payload, mode: mode, events: events, archived: archived, settings: settings, notes: notes)
+    }
+
+    func testAFileWithoutNotesLeavesThePhonesNotesAlone() throws {
+        let here = note("Here")
+        notes.save(here)
+        let file = try BackupFile.make(payload(notes: nil), appVersion: "2.4", passphrase: nil)
+        let opened = try BackupFile.open(file, passphrase: nil)
+        XCTAssertNil(opened.notes)
+        _ = restore(opened, .replace)
+        _ = restore(opened, .merge)
+        XCTAssertEqual(notes.notes, [here])
+        _ = restore(payload(notes: []), .replace)
+        XCTAssertTrue(notes.notes.isEmpty, "a file that says there are none empties them")
+    }
+
+    func testNotesAreReplacedOrMerged() {
+        let here = note("Here"), new = note("New", sticker: .wave)
+        notes.save(here)
+        var changed = here
+        changed.text = "From the file"
+        XCTAssertEqual(restore(payload(notes: [changed, new]), .merge).notesAdded, 1)
+        XCTAssertEqual(notes.notes, [here, new])
+        XCTAssertEqual(restore(payload(notes: [changed]), .replace).notesAdded, 1)
+        XCTAssertEqual(notes.notes, [changed])
+        XCTAssertEqual(BackupService.makePayload(events: events, archived: archived, settings: settings, notes: notes).notes, [changed])
+        XCTAssertEqual(BackupService.preview(payload(notes: [here, new])).noteCount, 2)
+    }
+
+    /// Written by a later version: the note arrives without its sticker, and the file still opens.
+    func testAFileWithAnUnknownStickerOpens() throws {
+        let inner = try XCTUnwrap(String(bytes: try JSONEncoder().encode(payload(notes: [note("Trip", sticker: .wave)])), encoding: .utf8))
+        let body = Data(inner.replacingOccurrences(of: "\"wave\"", with: "\"comet\"").utf8)
+        let file = try BackupFile.make(payload(notes: nil), appVersion: "9", passphrase: nil)
+        var envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: file) as? [String: Any])
+        envelope["body"] = body.base64EncodedString()
+        let opened = try BackupFile.open(JSONSerialization.data(withJSONObject: envelope), passphrase: nil)
+        XCTAssertEqual(opened.notes?.map(\.text), ["Trip"])
+        XCTAssertNil(opened.notes?.first?.sticker)
     }
 }

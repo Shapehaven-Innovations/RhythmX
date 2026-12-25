@@ -15,6 +15,8 @@ struct BackupPayload: Codable {
     var settings: BackupSettings
     /// The running cycle's estimate before an ovulation test. Nil in older files.
     var runningCycleEstimate: RunningCycleEstimate?
+    /// Her calendar notes. Nil in files from before they existed; a restore then leaves the phone's notes alone.
+    var notes: [DayNote]?
 }
 
 struct BackupSettings: Codable, Equatable {

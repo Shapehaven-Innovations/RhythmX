@@ -261,12 +261,12 @@ final class RunningCycleEstimateTests: XCTestCase {
         let store = EventStore(preview: true), archive = ArchivedDataStore(), settings = AppSettings()
         store.replaceAll(cycle(), estimate: estimate())
         store.logTag(positive, on: day(17), mode: .planning)
-        let file = try BackupFile.make(BackupService.makePayload(events: store, archived: archive, settings: settings), appVersion: "2.4", passphrase: nil)
+        let file = try BackupFile.make(BackupService.makePayload(events: store, archived: archive, settings: settings, notes: NoteStore(defaults: UserDefaults(suiteName: "RunningCycleEstimateTests-notes")!)), appVersion: "2.4", passphrase: nil)
         let payload = try BackupFile.open(file, passphrase: nil)
         for mode in [RestoreMode.replace, .merge] {
             store.clearAllEvents()
             XCTAssertNil(RunningCycleEstimate.load())
-            BackupService.restore(payload, mode: mode, events: store, archived: archive, settings: settings)
+            BackupService.restore(payload, mode: mode, events: store, archived: archive, settings: settings, notes: NoteStore(defaults: UserDefaults(suiteName: "RunningCycleEstimateTests-notes")!))
             XCTAssertEqual(length(store.events), 31, "\(mode)")
             store.clearTag(positive, on: day(17))
             XCTAssertEqual(length(store.events), 28, "\(mode)")
@@ -280,7 +280,7 @@ final class RunningCycleEstimateTests: XCTestCase {
         func merge(_ estimate: RunningCycleEstimate?, onto phone: RunningCycleEstimate) -> Int {
             store.replaceAll(CycleGenerator.events(startDate: start, cycleLength: phone.length), estimate: phone)
             BackupService.restore(BackupPayload(events: long, archivedBlocks: [], settings: settings.settingsSnapshot(), runningCycleEstimate: estimate),
-                                  mode: .merge, events: store, archived: archive, settings: settings)
+                                  mode: .merge, events: store, archived: archive, settings: settings, notes: NoteStore(defaults: UserDefaults(suiteName: "RunningCycleEstimateTests-notes")!))
             return length(store.events)
         }
         XCTAssertEqual(merge(estimate(chosen: true, length: 33), onto: estimate()), 33)
@@ -289,7 +289,7 @@ final class RunningCycleEstimateTests: XCTestCase {
         store.replaceAll(cycle(), estimate: estimate())
         store.logTag(positive, on: day(17), mode: .planning)
         BackupService.restore(BackupPayload(events: cycle(), archivedBlocks: [], settings: settings.settingsSnapshot()),
-                              mode: .merge, events: store, archived: archive, settings: settings)
+                              mode: .merge, events: store, archived: archive, settings: settings, notes: NoteStore(defaults: UserDefaults(suiteName: "RunningCycleEstimateTests-notes")!))
         store.clearTag(positive, on: day(17))
         XCTAssertEqual(length(store.events), 28, "an older file never replaces the estimate from before a test")
         XCTAssertEqual(merge(estimate(length: 33), onto: estimate(chosen: true, length: 30)), 30, "a length chosen on the phone wins")

@@ -3,7 +3,7 @@
 //
 //  Collects a `BackupPayload` from the live stores and restores one by Merge or Replace.
 //  Merge adds new events/cycles, merges the file's tags into same-day events already on the phone,
-//  and never touches settings; Replace overwrites events, archived cycles and settings. Purchases are
+//  and never touches settings; Replace overwrites events, archived cycles, notes and settings. Purchases are
 //  never read or written here.
 //
 
@@ -19,6 +19,8 @@ struct RestoreResult: Equatable {
     let blocksAdded: Int
     /// Merge only: events already on the phone whose tags gained what the file had. Replace reports 0.
     var eventsUpdated: Int = 0
+    /// Merge: notes that were not on the phone. Replace: the notes in the file.
+    var notesAdded: Int = 0
 }
 
 struct BackupPreview: Equatable {
@@ -26,27 +28,31 @@ struct BackupPreview: Equatable {
     let eventCount: Int
     let earliest: Date?
     let latest: Date?
+    var noteCount: Int = 0
 }
 
 @MainActor
 enum BackupService {
-    static func makePayload(events: EventStore, archived: ArchivedDataStore, settings: AppSettings) -> BackupPayload {
+    static func makePayload(events: EventStore, archived: ArchivedDataStore, settings: AppSettings,
+                            notes: NoteStore) -> BackupPayload {
         BackupPayload(
             events: events.events,
             archivedBlocks: archived.archivedBlocks,
             settings: settings.settingsSnapshot(),
-            runningCycleEstimate: events.runningEstimate
+            runningCycleEstimate: events.runningEstimate,
+            notes: notes.notes
         )
     }
 
     /// Callers open and validate the file first (`BackupFile.open`), so a bad file never reaches the stores.
     @discardableResult
-    static func restore(
+    static func restore( // swiftlint:disable:this function_parameter_count
         _ payload: BackupPayload,
         mode: RestoreMode,
         events: EventStore,
         archived: ArchivedDataStore,
-        settings: AppSettings
+        settings: AppSettings,
+        notes: NoteStore
     ) -> RestoreResult {
         switch mode {
         case .merge:
@@ -54,7 +60,8 @@ enum BackupService {
             events.adoptEstimate(payload.runningCycleEstimate)
             events.rephaseRunningCycle()
             let blocksAdded = archived.merge(payload.archivedBlocks)
-            return RestoreResult(eventsAdded: counts.added, blocksAdded: blocksAdded, eventsUpdated: counts.updated)
+            return RestoreResult(eventsAdded: counts.added, blocksAdded: blocksAdded, eventsUpdated: counts.updated,
+                                 notesAdded: notes.merge(payload.notes ?? []))
         case .replace:
             // Everything is built before any store changes, then each store is assigned and saved once.
             let newEvents = payload.events
@@ -64,7 +71,9 @@ enum BackupService {
             events.rephaseRunningCycle()
             archived.replaceAll(newBlocks)
             settings.apply(newSettings)
-            return RestoreResult(eventsAdded: newEvents.count, blocksAdded: newBlocks.count)
+            if let newNotes = payload.notes { notes.replaceAll(newNotes) }
+            return RestoreResult(eventsAdded: newEvents.count, blocksAdded: newBlocks.count,
+                                 notesAdded: payload.notes?.count ?? 0)
         }
     }
 
@@ -91,7 +100,8 @@ enum BackupService {
             cycleCount: payload.archivedBlocks.count,
             eventCount: payload.events.count,
             earliest: dates.min(),
-            latest: dates.max()
+            latest: dates.max(),
+            noteCount: payload.notes?.count ?? 0
         )
     }
 }
