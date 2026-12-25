@@ -77,18 +77,18 @@ final class InsightDetailContentTests: XCTestCase {
             let tile = try XCTUnwrap(TemplateInsightWriter.possibleToday(facts))
             let content = InsightDetailContent.make(
                 tile: tile, mode: .cycle, phase: phase, cycleDay: 26, cycleLength: 28, hotFlashWeeks: [],
-                choices: [sweet, fatigue], patternPick: nil, headlinePicks: TagFormLogic.headlineSymptoms(for: phase),
+                choices: [sweet, fatigue], patternPick: nil, leadingPicks: TagFormLogic.headlineSymptoms(for: phase),
                 shareKinds: allKinds)
             XCTAssertEqual(content.chips.count, 3)
             for chip in content.chips { XCTAssertTrue(tile.body.contains(chip.value), "\(chip.value) not in \(tile.body)") }
         }
     }
 
-    func testHeadlineSymptomsLeadOnlyOnPossibleToday() {
+    func testLeadingTagsAreForPossibleTodayAndEnergyOnly() {
         let content = InsightDetailContent.make(
-            tile: DailyInsightTile(kind: .energy, title: "Title", body: "Body"), mode: .cycle, phase: .luteal, cycleDay: 26,
+            tile: DailyInsightTile(kind: .cycleDay, title: "Title", body: "Body"), mode: .cycle, phase: .luteal, cycleDay: 26,
             cycleLength: 28, hotFlashWeeks: [], choices: [sweet, fatigue], patternPick: nil,
-            headlinePicks: [cravings], shareKinds: allKinds)
+            leadingPicks: [cravings], shareKinds: allKinds)
         XCTAssertEqual(content.chips, [sweet, fatigue])
     }
 
@@ -116,7 +116,7 @@ final class InsightDetailContentTests: XCTestCase {
     func testFootersArePlain() {
         XCTAssertEqual(InsightDetailContent.footer, "It can be wrong. Tracking tool, not medical advice.")
         XCTAssertEqual(InsightDetailContent.fertilityFooter, "Predictions are estimates and are not birth control.")
-        XCTAssertEqual(InsightDetailContent.curveCaption, "Typical pattern, estimates only")
+        XCTAssertEqual(InsightDetailContent.curveCaption, "Estimates only. Not measured from your body.")
         for text in [InsightDetailContent.footer, InsightDetailContent.fertilityFooter, InsightDetailContent.curveCaption] {
             XCTAssertFalse(text.contains("\u{2014}"))
         }

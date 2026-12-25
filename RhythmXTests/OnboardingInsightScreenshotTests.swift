@@ -187,4 +187,62 @@ final class OnboardingInsightScreenshotTests: XCTestCase {
             }
         }
     }
+
+    /// The filled sheets, the Insights card and the flow screen, with four finished cycles and with none.
+    func testWritesFlowScreenshots() throws {
+        guard let dir = ProcessInfo.processInfo.environment["RHYTHMX_SCREENSHOT_DIR"], !dir.isEmpty else {
+            throw XCTSkip("set TEST_RUNNER_RHYTHMX_SCREENSHOT_DIR to write review screenshots")
+        }
+        let folder = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let settings = AppSettings()
+        let saved = (settings.trackingMode, settings.themeID)
+        defer {
+            settings.trackingMode = saved.0
+            settings.themeID = saved.1
+        }
+        settings.trackingMode = .cycle
+        settings.themeID = AppTheme.blush.id
+
+        let now = Date()
+        let lengths = [24, 27, 34, 27]
+        var start = Calendar.current.date(byAdding: .day, value: -27 - lengths.reduce(0, +), to: now.startOfDay)!
+        var blocks: [ArchivedDataBlock] = []
+        for (index, length) in lengths.enumerated() {
+            var events = CycleGenerator.events(startDate: start, cycleLength: length)
+            events[1].tags = "Symptom:Flow, Symptom:Fatigue"
+            events[1].setIntensity(index == 1 ? .light : .heavy, for: "Symptom:Flow")
+            events[8].tags = "Symptom:Increased Energy"
+            events[21].tags = index == 1 ? "Symptom:Fatigue, Symptom:Food Cravings" : "\(TagFormLogic.headlineSymptoms(for: .luteal)[0].raw), Symptom:Fatigue"
+            blocks.append(ArchivedDataBlock(date: events.last!.date, groupedEvents: Dictionary(grouping: events, by: \.eventType)
+                .map { .init(eventType: $0.key, events: $0.value) }))
+            start = Calendar.current.date(byAdding: .day, value: length, to: start)!
+        }
+        let store = EventStore(preview: true)
+        store.events = CycleGenerator.events(startDate: start, cycleLength: 28)
+
+        for (data, archived) in [("full", blocks), ("empty", [])] {
+            let facts = InsightFacts.make(events: store.events, archivedBlocks: archived, mode: .cycle, today: now)
+            let insights = TemplateInsightWriter().insights(for: facts)
+            let snapshot = PhaseWidgetSnapshot.make(events: store.events, archived: archived, today: now)
+            let flow = FlowInsights.make(events: store.events, archivedBlocks: archived)
+            let sizes: [(String, DynamicTypeSize)] = [("", .large), ("-ax3", .accessibility3)]
+            for style in [UIUserInterfaceStyle.light, .dark] {
+                for (suffix, size) in sizes where size == .large || (style == .dark && data == "full") {
+                    let name = "\(data)-\(style == .dark ? "dark" : "light")\(suffix)"
+                    for kind in [DailyInsightTile.Kind.energy, .possibleToday] {
+                        let model = TodayView.detailModel(tile: try XCTUnwrap(insights.tile(kind)), mode: .cycle, events: store.events,
+                                                          archivedBlocks: archived, insights: insights, facts: facts, snapshot: snapshot,
+                                                          hotFlashWeeks: [], sharerName: "", today: now)
+                        try snap(DailyInsightDetailView(model: model, fixedProgress: 1)
+                            .background(InsightSheetBackground(phase: model.phase))
+                            .environmentObject(store).dynamicTypeSize(size), style: style, name: "flow-\(kind)-\(name)", folder: folder)
+                    }
+                    try snap(ScrollView { FlowInsightCard(insights: flow).padding() }.themedPage().dynamicTypeSize(size),
+                             style: style, name: "flow-card-\(name)", folder: folder)
+                    try snap(FlowDetailView(insights: flow).dynamicTypeSize(size), style: style, name: "flow-detail-\(name)", folder: folder)
+                }
+            }
+        }
+    }
 }

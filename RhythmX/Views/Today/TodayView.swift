@@ -365,7 +365,9 @@ struct TodayView: View {
             .map { TagFormLogic.pick(fromRaw: $0.tag) }
         let loggedToday = Set(modeEvents.filter { Calendar.current.isDate($0.date, inSameDayAs: today) }
             .flatMap { TagParser.split($0.tags) })
-        let headline = TagFormLogic.headlineSymptoms(for: phase)
+        let showsHistory = mode != .menopause && (tile.kind == .energy || tile.kind == .possibleToday)
+        let history = showsHistory ? CycleHistory.make(events: events, archivedBlocks: archivedBlocks) : nil
+        let leading = (tile.kind == .energy ? EnergyHistory.picks(for: phase) : TagFormLogic.headlineSymptoms(for: phase))
             .filter { TagLibrary.equivalent($0.raw).isDisjoint(with: loggedToday) }
         let cards = ShareCardModel.cards(for: ShareCardInput(
             mode: mode, insights: insights ?? TemplateInsightWriter().insights(for: facts), facts: facts,
@@ -373,9 +375,10 @@ struct TodayView: View {
         let content = InsightDetailContent.make(
             tile: tile, mode: mode, phase: phase, cycleDay: snapshot.cycleDay,
             cycleLength: snapshot.cycleLength ?? snapshot.averageCycleLength ?? 28, hotFlashWeeks: hotFlashWeeks,
-            choices: choices, patternPick: patternPick, headlinePicks: headline, shareKinds: Set(cards.map(\.kind)))
+            choices: choices, patternPick: patternPick, leadingPicks: leading, shareKinds: Set(cards.map(\.kind)))
         return DailyInsightDetailModel(tile: tile, content: content, facts: facts, mode: mode, phase: phase,
-                                       today: today, shareCard: cards.first { $0.kind == content.shareKind })
+                                       today: today, shareCard: cards.first { $0.kind == content.shareKind },
+                                       history: history, flow: history.map { FlowInsights.make(history: $0, events: events) })
     }
 
     /// Today's skin logs (legacy acne as Face/Acne), for the skin card's face map below the minimum.

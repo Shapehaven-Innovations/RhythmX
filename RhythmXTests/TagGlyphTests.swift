@@ -101,7 +101,7 @@ final class TagGlyphTests: XCTestCase {
     }
 
     func testDoctorReportCountsTagsThatMovedFromOther() {
-        let events = [Event(eventType: .luteal, date: Date(), note: "", tags: "Other:Poor Sleep, Other:Acne"),
+        let events = [Event(eventType: .luteal, date: Date().addingTimeInterval(-86_400 * 2), note: "", tags: "Other:Poor Sleep, Other:Acne"),
                       Event(eventType: .luteal, date: Date(), note: "", tags: "Symptom:Poor Sleep")]
         let top = DoctorReportBuilder.topSymptoms(in: events)
         XCTAssertEqual(top.map(\.label), ["Poor Sleep"])

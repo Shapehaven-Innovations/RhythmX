@@ -197,6 +197,7 @@ struct InsightCurveChart: View {
                         }
                         .annotation(position: .top, spacing: 8) {
                             Text("You").font(.caption2.weight(.bold)).foregroundColor(DS.Color.primaryText)
+                                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         }
                 }
                 .chartScaled(x: xDomain, y: Self.yDomain)

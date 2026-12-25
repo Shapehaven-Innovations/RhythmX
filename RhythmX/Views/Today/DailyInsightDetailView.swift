@@ -16,6 +16,9 @@ struct DailyInsightDetailModel: Identifiable {
     let phase: Event.EventType?
     let today: Date
     let shareCard: ShareCard?
+    /// Her finished cycles, on the Your energy and Possible today sheets only.
+    var history: CycleHistory?
+    var flow: FlowInsights?
 
     var id: String { tile.id }
 
@@ -84,6 +87,8 @@ struct DailyInsightDetailView: View {
                     if content.chart != .none {
                         chartCard(elapsed: elapsed)
                     }
+                    personalCards
+                        .opacity(reveal.chipsProgress(at: elapsed))
                     chips(progress: reveal.chipsProgress(at: elapsed))
                     actions
                     footers
@@ -197,7 +202,7 @@ struct DailyInsightDetailView: View {
             InsightCurveChart(chart: content.chart, progress: reveal.curveProgress(at: elapsed),
                               glow: reveal.glow(at: elapsed))
             if !isTrend {
-                Text(InsightDetailContent.curveCaption + ". Not measured from your body.")
+                Text(InsightDetailContent.curveCaption)
                     .font(.caption)
                     .foregroundColor(DS.Color.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -205,6 +210,17 @@ struct DailyInsightDetailView: View {
         }
         .padding(14)
         .background(CardSurface(cornerRadius: 22))
+    }
+
+    // MARK: - Her own logs
+
+    @ViewBuilder
+    private var personalCards: some View {
+        if let history = model.history, let phase = model.phase {
+            InYourCyclesCard(content: model.tile.kind == .energy ? .energy : .symptoms(TagFormLogic.headlineSymptoms(for: phase)),
+                             history: history, phase: phase)
+        }
+        if let flow = model.flow { FlowSummaryCard(insights: flow) }
     }
 
     // MARK: - Chips
