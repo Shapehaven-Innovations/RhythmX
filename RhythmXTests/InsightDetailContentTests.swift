@@ -70,6 +70,28 @@ final class InsightDetailContentTests: XCTestCase {
         XCTAssertEqual(content.chips, [bloating, cravings, tender])
     }
 
+    /// The text said Mood Swings, Breast Tenderness and Food Cravings while the chips offered other tags.
+    func testPossibleTodayChipsMatchTheSymptomsItsTextNames() throws {
+        for phase in Event.EventType.allCases {
+            let facts = InsightFacts(mode: .cycle, phase: phase, cycleDay: 26)
+            let tile = try XCTUnwrap(TemplateInsightWriter.possibleToday(facts))
+            let content = InsightDetailContent.make(
+                tile: tile, mode: .cycle, phase: phase, cycleDay: 26, cycleLength: 28, hotFlashWeeks: [],
+                choices: [sweet, fatigue], patternPick: nil, headlinePicks: TagFormLogic.headlineSymptoms(for: phase),
+                shareKinds: allKinds)
+            XCTAssertEqual(content.chips.count, 3)
+            for chip in content.chips { XCTAssertTrue(tile.body.contains(chip.value), "\(chip.value) not in \(tile.body)") }
+        }
+    }
+
+    func testHeadlineSymptomsLeadOnlyOnPossibleToday() {
+        let content = InsightDetailContent.make(
+            tile: DailyInsightTile(kind: .energy, title: "Title", body: "Body"), mode: .cycle, phase: .luteal, cycleDay: 26,
+            cycleLength: 28, hotFlashWeeks: [], choices: [sweet, fatigue], patternPick: nil,
+            headlinePicks: [cravings], shareKinds: allKinds)
+        XCTAssertEqual(content.chips, [sweet, fatigue])
+    }
+
     func testWithoutChipsThePrimaryButtonOpensAddTag() {
         let content = make(.energy, mode: .cycle, choices: [])
         XCTAssertNil(content.primaryChip)

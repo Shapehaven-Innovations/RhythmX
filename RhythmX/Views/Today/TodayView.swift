@@ -363,13 +363,17 @@ struct TodayView: View {
         let patternPick = PatternFinder.allFindings(events: modeEvents, archivedBlocks: modeBlocks, mode: mode, today: today, calendar: .current)
             .first { InsightFacts.isSurfaceable(raw: $0.tag) }
             .map { TagFormLogic.pick(fromRaw: $0.tag) }
+        let loggedToday = Set(modeEvents.filter { Calendar.current.isDate($0.date, inSameDayAs: today) }
+            .flatMap { TagParser.split($0.tags) })
+        let headline = TagFormLogic.headlineSymptoms(for: phase)
+            .filter { TagLibrary.equivalent($0.raw).isDisjoint(with: loggedToday) }
         let cards = ShareCardModel.cards(for: ShareCardInput(
             mode: mode, insights: insights ?? TemplateInsightWriter().insights(for: facts), facts: facts,
             fertileToday: snapshot.isFertileToday, fertileStartsIn: snapshot.fertileStartsIn, sharerName: sharerName))
         let content = InsightDetailContent.make(
             tile: tile, mode: mode, phase: phase, cycleDay: snapshot.cycleDay,
             cycleLength: snapshot.cycleLength ?? snapshot.averageCycleLength ?? 28, hotFlashWeeks: hotFlashWeeks,
-            choices: choices, patternPick: patternPick, shareKinds: Set(cards.map(\.kind)))
+            choices: choices, patternPick: patternPick, headlinePicks: headline, shareKinds: Set(cards.map(\.kind)))
         return DailyInsightDetailModel(tile: tile, content: content, facts: facts, mode: mode, phase: phase,
                                        today: today, shareCard: cards.first { $0.kind == content.shareKind })
     }

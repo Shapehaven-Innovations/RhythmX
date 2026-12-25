@@ -36,10 +36,12 @@ struct InsightDetailContent: Equatable {
     /// - Parameters:
     ///   - choices: suggested tags, best first (`QuickLogCardLogic.choices`).
     ///   - patternPick: the tag of the day's top pattern; it leads on the pattern tile.
+    ///   - headlinePicks: the symptoms the Possible today text names; they lead on that tile, so the chips and
+    ///     the main button match the sentence above them.
     ///   - shareKinds: the cards Share offers today (`ShareCardModel.cards`).
     static func make(tile: DailyInsightTile, mode: TrackingMode, phase: Event.EventType?, cycleDay: Int?,
                      cycleLength: Int, hotFlashWeeks: [Int], choices: [TagPick], patternPick: TagPick?,
-                     shareKinds: Set<ShareCard.Kind>) -> InsightDetailContent {
+                     headlinePicks: [TagPick] = [], shareKinds: Set<ShareCard.Kind>) -> InsightDetailContent {
         let chart: Chart
         let eyebrow: String
         if mode == .menopause {
@@ -57,7 +59,13 @@ struct InsightDetailContent: Equatable {
         }
 
         var chips: [TagPick] = []
-        for pick in ([tile.kind == .pattern ? patternPick : nil].compactMap { $0 } + choices)
+        let leading: [TagPick]
+        switch tile.kind {
+        case .pattern:       leading = [patternPick].compactMap { $0 }
+        case .possibleToday: leading = headlinePicks
+        default:             leading = []
+        }
+        for pick in (leading + choices)
             where chips.count < maxChips && !chips.contains(pick) {
             chips.append(pick)
         }

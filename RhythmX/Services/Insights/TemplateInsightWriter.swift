@@ -89,7 +89,7 @@ struct TemplateInsightWriter: InsightWriting {
 
     static func possibleToday(_ facts: InsightFacts) -> DailyInsightTile? {
         guard let phase = facts.phase else { return nil }
-        let names = Array((TagFormLogic.phaseSymptomSuggestions[phase] ?? []).prefix(3))
+        let names = TagFormLogic.headlineSymptoms(for: phase).map(\.value)
         guard !names.isEmpty else { return nil }
         return DailyInsightTile(kind: .possibleToday, title: "Possible today",
                                 body: "Common in this phase: \(listed(names)).",

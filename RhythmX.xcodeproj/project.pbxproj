@@ -65,6 +65,7 @@
 		347ECB8B40984F2922D89FDD /* Event.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A284FAF2CA708630021A785 /* Event.swift */; };
 		34D72408D6A3023B92CF59E6 /* LogTagIntentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AADF0ABF9EE97F6F8413568 /* LogTagIntentTests.swift */; };
 		34EBD6BC587C3D497306C614 /* InsightRevealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A2277A8D0D54815C688A7A0 /* InsightRevealTests.swift */; };
+		A7A8E60FE872437089926150 /* ReviewPromptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058373B0D2064D6691DD30EF /* ReviewPromptTests.swift */; };
 		353EA7ADADA981C582C524D2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C68E06F381C48EEF448458E4 /* PrivacyInfo.xcprivacy */; };
 		3684F0D8AFC78B4B98A2C3F1 /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 587A47DA0523D30328E6C1B2 /* BackupService.swift */; };
 		36A0AC6A1F84ACEC06864E70 /* PhaseAuraBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80677B7ECA4A5B5AEF42A190 /* PhaseAuraBackground.swift */; };
@@ -244,6 +245,7 @@
 		ECB63B6FEB6B7836D19156D4 /* CheckInReminderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE396AB01DA533B27EDCABE8 /* CheckInReminderTests.swift */; };
 		ED23258D84574EBD2533C183 /* ModeFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B493F43F8CFE933FEACAF9D /* ModeFilterTests.swift */; };
 		ED78B451CE7E129197E3350D /* QuickLogCardLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1570A626499E0AB70CE41D40 /* QuickLogCardLogic.swift */; };
+		D9DCF4A2944D47C1BA6DE50B /* ReviewPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F335CE23F6D480DB50DBB86 /* ReviewPrompt.swift */; };
 		EDE0235F4176840001153097 /* FertileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64F0F6B5C816E3ED078E91DA /* FertileStoreTests.swift */; };
 		EFA5C7431D431E6CC8B5641E /* AuraPaletteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 262422FE759FEA71263E03CD /* AuraPaletteTests.swift */; };
 		F290D5B354E0F65B47599BCE /* BackupServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 568B47025EE4758E3B316B3B /* BackupServiceTests.swift */; };
@@ -316,6 +318,7 @@
 		14A544138320A27F2CD291CD /* PaywallView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PaywallView.swift; sourceTree = "<group>"; };
 		14FAD9DE45347407AC7E36BA /* AppTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		1570A626499E0AB70CE41D40 /* QuickLogCardLogic.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuickLogCardLogic.swift; path = Services/QuickLogCardLogic.swift; sourceTree = "<group>"; };
+		3F335CE23F6D480DB50DBB86 /* ReviewPrompt.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReviewPrompt.swift; path = Services/ReviewPrompt.swift; sourceTree = "<group>"; };
 		16CFBBB1B914A8B9EA23F52D /* SkinRamp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SkinRamp.swift; sourceTree = "<group>"; };
 		1734DC807EC5E29F977BCFDF /* MenopauseInsights.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MenopauseInsights.swift; path = ../Services/Insights/MenopauseInsights.swift; sourceTree = "<group>"; };
 		17D2055931B935BF1977609C /* CalendarPDFRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CalendarPDFRenderer.swift; path = ../Services/PDF/CalendarPDFRenderer.swift; sourceTree = "<group>"; };
@@ -396,6 +399,7 @@
 		589CC3E138D817C9C0CE533C /* RhythmXWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = RhythmXWidget.entitlements; sourceTree = "<group>"; };
 		58D525D5AC7874885E031351 /* LegacySnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LegacySnapshot.swift; path = ../Services/Backup/LegacySnapshot.swift; sourceTree = "<group>"; };
 		5A2277A8D0D54815C688A7A0 /* InsightRevealTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InsightRevealTests.swift; sourceTree = "<group>"; };
+		058373B0D2064D6691DD30EF /* ReviewPromptTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReviewPromptTests.swift; sourceTree = "<group>"; };
 		5A9430E84FF21956A852CF6F /* PatternSummaryProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PatternSummaryProvider.swift; path = ../Services/Insights/PatternSummaryProvider.swift; sourceTree = "<group>"; };
 		5ABEA49DEEA5FAD7ADE2B627 /* InsightsChartCategoryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InsightsChartCategoryTests.swift; sourceTree = "<group>"; };
 		5BBF48C6475EE04BA9DB8933 /* CycleGeneratorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CycleGeneratorTests.swift; sourceTree = "<group>"; };
@@ -713,6 +717,7 @@
 				71895C224E9F1C2C5EE90EF8 /* ShareNotificationsScreenshotTests.swift */,
 				2EA829694E93B8627B3838C1 /* HormoneCurveTests.swift */,
 				5A2277A8D0D54815C688A7A0 /* InsightRevealTests.swift */,
+				058373B0D2064D6691DD30EF /* ReviewPromptTests.swift */,
 				25FF8FABA0949F4A689D796D /* InsightDetailContentTests.swift */,
 				A27719E40B587AE4D001A5D9 /* InsightStreamTests.swift */,
 				3626A75B74FCE676354A5905 /* OnboardingFlowTests.swift */,
@@ -1003,6 +1008,7 @@
 				D6587E3D85B8E1609C5A740D /* NotificationSettings.swift */,
 				6FA6F18EFC11595E8D22DC3D /* TodayHome.swift */,
 				1570A626499E0AB70CE41D40 /* QuickLogCardLogic.swift */,
+				3F335CE23F6D480DB50DBB86 /* ReviewPrompt.swift */,
 				674AFC226D81B5306644CC60 /* InfoCopy.swift */,
 				5BDF3DAA61A86B6445F85CED /* NotificationsPage.swift */,
 				441FBA20BFB0DF598E91B4E8 /* ShareCardModel.swift */,
@@ -1321,6 +1327,7 @@
 				DA7E1D655D9ADCA898926689 /* DailyInsightTileView.swift in Sources */,
 				533260102349CE591A8BEC61 /* DailyInsightDetailView.swift in Sources */,
 				ED78B451CE7E129197E3350D /* QuickLogCardLogic.swift in Sources */,
+				D9DCF4A2944D47C1BA6DE50B /* ReviewPrompt.swift in Sources */,
 				E0FCE936E30FA45A999ECE6D /* TagSheetComponents.swift in Sources */,
 				796BB26ACF9FB50CDE9FA281 /* QuickLogCardView.swift in Sources */,
 				2BC71D17584075EB11398E37 /* InfoCopy.swift in Sources */,
@@ -1427,6 +1434,7 @@
 				1A5B86BAD673CC9D547E3E30 /* ShareNotificationsScreenshotTests.swift in Sources */,
 				97B85AE01879B9798A6FC717 /* HormoneCurveTests.swift in Sources */,
 				34EBD6BC587C3D497306C614 /* InsightRevealTests.swift in Sources */,
+				A7A8E60FE872437089926150 /* ReviewPromptTests.swift in Sources */,
 				2A3DC21B13A6920945FBEE9C /* InsightDetailContentTests.swift in Sources */,
 				DE6066C89341B68BD13A26AF /* InsightStreamTests.swift in Sources */,
 				639D663C5B1EFDC4FCF1BCB5 /* OnboardingFlowTests.swift in Sources */,

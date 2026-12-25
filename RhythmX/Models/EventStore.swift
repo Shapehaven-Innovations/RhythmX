@@ -2,6 +2,7 @@
 //  EventStore.swift
 //
 
+import Combine
 import Foundation
 import SwiftUI
 
@@ -18,6 +19,9 @@ class EventStore: ObservableObject {
     // MARK: - NEW: For immediate calendar reload
     @Published var shouldReloadAll: Bool = false
     @Published var persistenceError: String? = nil
+
+    /// Fires each time a tag is logged in the app (`logTag`), never for a restore or a widget write.
+    let tagLogged = PassthroughSubject<Void, Never>()
 
     init(preview: Bool = false) {
         self.preview = preview
@@ -254,6 +258,7 @@ class EventStore: ObservableObject {
                 guard holder.intensity(for: stored) != intensity else { return false }
                 holder.setIntensity(intensity, for: stored)
                 update(holder)
+                tagLogged.send()
                 return true
             }
             return false
@@ -272,6 +277,7 @@ class EventStore: ObservableObject {
             target.setIntensity(level, for: raw)
         }
         update(target)
+        tagLogged.send()
         return true
     }
 

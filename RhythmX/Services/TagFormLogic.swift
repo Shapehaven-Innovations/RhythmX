@@ -223,6 +223,12 @@ enum TagFormLogic {
         .luteal:     ["Mood Swings", "Breast Tenderness", "Food Cravings", "PMS"]
     ]
 
+    /// The symptoms the Possible today tile names for `phase`, most common first.
+    static func headlineSymptoms(for phase: Event.EventType?) -> [TagPick] {
+        (phase.flatMap { phaseSymptomSuggestions[$0] } ?? []).prefix(3)
+            .map { TagPick(category: suggestionCategory($0), value: $0) }
+    }
+
     /// Suggestions go under Symptom unless they are a known mood tag (e.g. "Mood Swings").
     static func suggestionCategory(_ suggestion: String) -> TagCategory {
         (TagLibrary.tags[.mood] ?? []).contains(suggestion) ? .mood : .symptom

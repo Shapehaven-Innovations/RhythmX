@@ -149,4 +149,42 @@ final class OnboardingInsightScreenshotTests: XCTestCase {
             }
         }
     }
+
+    /// Your energy and Possible today on the first, middle and last cycle day, fully revealed.
+    func testWritesInsightSheetScreenshotsAcrossTheCycle() throws {
+        guard let dir = ProcessInfo.processInfo.environment["RHYTHMX_SCREENSHOT_DIR"], !dir.isEmpty else {
+            throw XCTSkip("set TEST_RUNNER_RHYTHMX_SCREENSHOT_DIR to write review screenshots")
+        }
+        let folder = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let settings = AppSettings()
+        let saved = (settings.trackingMode, settings.themeID)
+        defer {
+            settings.trackingMode = saved.0
+            settings.themeID = saved.1
+        }
+        settings.trackingMode = .cycle
+        settings.themeID = AppTheme.blush.id
+
+        let now = Date()
+        for day in [1, 14, 28] {
+            let start = Calendar.current.date(byAdding: .day, value: 1 - day, to: now.startOfDay)!
+            let store = EventStore(preview: true)
+            store.events = CycleGenerator.events(startDate: start, cycleLength: 28)
+            let facts = InsightFacts.make(events: store.events, archivedBlocks: [], mode: .cycle, today: now)
+            let insights = TemplateInsightWriter().insights(for: facts)
+            let snapshot = PhaseWidgetSnapshot.make(events: store.events, archived: [], today: now)
+            for kind in [DailyInsightTile.Kind.energy, .possibleToday] {
+                let model = TodayView.detailModel(tile: try XCTUnwrap(insights.tile(kind)), mode: .cycle, events: store.events,
+                                                  archivedBlocks: [], insights: insights, facts: facts, snapshot: snapshot,
+                                                  hotFlashWeeks: [], sharerName: "", today: now)
+                let view = DailyInsightDetailView(model: model, fixedProgress: 1)
+                    .background(InsightSheetBackground(phase: model.phase))
+                    .environmentObject(store)
+                for style in [UIUserInterfaceStyle.light, .dark] {
+                    try snap(view, style: style, name: "sheet-\(kind)-day\(day)-\(style == .dark ? "dark" : "light")", folder: folder)
+                }
+            }
+        }
+    }
 }

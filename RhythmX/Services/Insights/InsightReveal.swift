@@ -51,6 +51,13 @@ struct InsightReveal: Equatable {
         return max(x * x, pow(sin(2 * .pi * x), 2))
     }
 
+    /// 0 to 1: today's marker appears as the curve reaches it (`xFraction` of the way across). It starts early
+    /// enough near the right edge that it is always fully shown once the curve is drawn.
+    static func markerOpacity(curveProgress: Double, xFraction: Double) -> Double {
+        let fade = 0.125
+        return clamp((curveProgress - min(xFraction, 1 - fade)) / fade)
+    }
+
     /// 0 to 1: the suggested tag chips rise in while the curve draws.
     func chipsProgress(at t: Double) -> Double {
         Self.clamp((t - textEnd - Self.curveDuration * 0.3) / Self.chipsDuration)

@@ -123,7 +123,7 @@ struct InsightCurveChart: View {
     private func hormones(day: Int, length: Int, band: ClosedRange<Double>?) -> some View {
         let marker = HormoneCurve.marker(day: day, length: length)
         let xDomain = 0.5...(Double(length) + 0.5)
-        let markerShown = min(max((progress - marker.xFraction) * 8, 0), 1)
+        let markerShown = InsightReveal.markerOpacity(curveProgress: progress, xFraction: marker.xFraction)
         return VStack(alignment: .leading, spacing: 6) {
             ZStack {
                 // Band, grid and the phase bars, always there.
@@ -233,9 +233,12 @@ struct InsightCurveChart: View {
 
     private func legendItem(_ title: String, color: Color, dashed: Bool) -> some View {
         HStack(spacing: 5) {
-            Capsule()
-                .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: dashed ? [3, 3] : []))
-                .frame(width: 14, height: 1)
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 1.5))
+                path.addLine(to: CGPoint(x: 16, y: 1.5))
+            }
+            .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: dashed ? .butt : .round, dash: dashed ? [4, 2] : []))
+            .frame(width: 16, height: 3)
             Text(title)
         }
     }
