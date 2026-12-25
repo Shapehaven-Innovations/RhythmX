@@ -159,8 +159,8 @@ final class LogPeriodScreenshotTests: XCTestCase {
         func pastMonth() -> some View {
             ScrollView {
                 VStack(spacing: DS.Spacing.md) {
-                    PhaseCalendarView(selectedDate: .constant(day(-52)), predictedStart: nil, month: day(-40))
-                    DayPanelView(date: day(-52))
+                    PhaseCalendarView(selectedDate: .constant(day(-52)), forecast: nil, month: day(-40))
+                    DayPanelView(date: day(-52), forecast: nil)
                 }
                 .padding(DS.Spacing.md)
             }
@@ -172,6 +172,33 @@ final class LogPeriodScreenshotTests: XCTestCase {
         }
         try snap(pastMonth(), style: .light, name: "calendar-past-month--blush-light", folder: folder)
         try snap(pastMonth(), style: .dark, name: "calendar-past-month--blush-dark", folder: folder)
+
+        // Next month, with the forecast: a fertile day open below it.
+        let forecast = CycleForecast.make(events: late.cycleEvents, archivedBlocks: lateArchive.cycleBlocks, today: now)
+        func nextMonth(_ selected: Date) -> some View {
+            ScrollView {
+                VStack(spacing: DS.Spacing.md) {
+                    PhaseCalendarView(selectedDate: .constant(selected), forecast: forecast, month: day(30))
+                    CalendarLegend(showsForecast: true)
+                    DayPanelView(date: selected, forecast: forecast)
+                }
+                .padding(DS.Spacing.md)
+            }
+            .themedPage()
+            .environmentObject(late)
+            .environmentObject(lateArchive)
+            .environmentObject(settings)
+            .environmentObject(FertileStore())
+        }
+        let fertileDay = try XCTUnwrap(forecast?.periods.first?.fertile?.lowerBound)
+        let shiftDay = calendar.date(byAdding: .day, value: 5, to: try XCTUnwrap(forecast?.periods.first?.start))!
+        try snap(nextMonth(fertileDay), style: .light, name: "calendar-forecast--blush-light", folder: folder)
+        try snap(nextMonth(shiftDay), style: .dark, name: "calendar-forecast--blush-dark", folder: folder)
+        try snap(nextMonth(fertileDay).environment(\.dynamicTypeSize, .accessibility5), style: .light,
+                 name: "calendar-forecast--largest-text--blush-light", folder: folder)
+        settings.themeID = AppTheme.eclipse.id
+        try snap(nextMonth(fertileDay), style: .dark, name: "calendar-forecast--eclipse-dark", folder: folder)
+        settings.themeID = AppTheme.blush.id
 
         // A fresh install: no cycle yet, nothing to archive.
         let empty = EventStore(preview: true)

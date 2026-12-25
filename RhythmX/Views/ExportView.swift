@@ -450,7 +450,8 @@ struct ExportView: View {
     /// Renders both PDFs (the unlocked card offers both) and the preview of the selected one.
     private func render() {
         calendarPDF = CalendarPDFRenderer(events: eventStore.cycleEvents, archivedBlocks: archivedDataStore.cycleBlocks,
-                                          fertileOverrides: fertileStore.overrides)
+                                          fertileOverrides: fertileStore.overrides,
+                                          showsForecast: appSettings.trackingMode != .menopause)
             .render(month: month.monthStart, paper: paper, orientation: appSettings.pdfOrientation(for: .calendar),
                     lightTints: lightTints, today: now)
 

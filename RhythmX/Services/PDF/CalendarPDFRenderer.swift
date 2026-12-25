@@ -2,7 +2,7 @@
 //
 //  The printable monthly calendar: one page, drawn on the device with UIGraphicsPDFRenderer. Day cells are
 //  tinted by phase with the fixed phase colors, each day carries its moon glyph, period and fertile days are
-//  marked, predicted period days get a dashed outline, and the page carries the app icon as an image. The page
+//  marked, the forecast gets the Calendar tab's marks, and the page carries the app icon as an image. The page
 //  never shows the app's name as text. The PDF is always light; the app theme does not reach it.
 //
 //  Cycle data only: menopause events and blocks are dropped here as well, whatever the caller passes in, so
@@ -213,17 +213,19 @@ enum PDFDrawing {
 struct CalendarPDFRenderer {
     static let tintAlpha: CGFloat = 0.30
     static let lightTintAlpha: CGFloat = 0.18
-    static let predictedLength = 5
+    static let shiftTintAlpha: CGFloat = 0.12
 
     let events: [Event]
     let archivedBlocks: [ArchivedDataBlock]
     let colors: [Event.EventType: UIColor]
     let fertileOverrides: FertileOverrides
     let calendar: Calendar
+    /// Off in Menopause mode.
+    let showsForecast: Bool
 
     /// The page always uses the fixed phase colors, in their light variant.
     init(events: [Event], archivedBlocks: [ArchivedDataBlock],
-         fertileOverrides: FertileOverrides = FertileOverrides(), calendar: Calendar = .current) {
+         fertileOverrides: FertileOverrides = FertileOverrides(), showsForecast: Bool = true, calendar: Calendar = .current) {
         self.events = events.filter { $0.effectiveMode != .menopause }
         self.archivedBlocks = archivedBlocks.filter { $0.effectiveMode != .menopause }
         var map: [Event.EventType: UIColor] = [:]
@@ -232,6 +234,7 @@ struct CalendarPDFRenderer {
         }
         self.colors = map
         self.fertileOverrides = fertileOverrides
+        self.showsForecast = showsForecast
         self.calendar = calendar
     }
 
@@ -257,24 +260,30 @@ struct CalendarPDFRenderer {
         FertileWindow.days(events: events, overrides: fertileOverrides, calendar: calendar)
     }
 
-    /// Predicted period days of `month`: the Calendar tab's rule (no logged phase, not in the past).
-    func predictedDays(month: Date, today: Date) -> Set<Date> {
-        let start = InsightsViewModel(events: events, archivedBlocks: archivedBlocks, appSettings: AppSettings())
-            .cycleStats(today: today).nextPeriodEstimate
-        guard start != nil else { return [] }
+    /// The forecast marks of `month`, by the Calendar tab's rule: logged days keep their phase.
+    func forecastDays(month: Date, today: Date) -> [Date: CycleForecast.Mark] {
+        guard showsForecast, let forecast = CycleForecast.make(events: events, archivedBlocks: archivedBlocks, today: today,
+                                                               calendar: calendar) else { return [:] }
         let tinted = tintedDays(month: month, today: today)
-        let todayStart = calendar.startOfDay(for: today)
-        var result = Set<Date>()
-        for cell in CalendarMonthModel(containing: month, calendar: calendar).cells {
-            guard let day = cell else { continue }
+        var result: [Date: CycleForecast.Mark] = [:]
+        for case let day? in CalendarMonthModel(containing: month, calendar: calendar).cells {
             let date = calendar.startOfDay(for: day.date)
-            guard tinted[date] == nil, date >= todayStart,
-                  CalendarPhaseLookup.isPredictedPeriod(date, start: start, length: Self.predictedLength, today: today,
-                                                        calendar: calendar)
-            else { continue }
-            result.insert(date)
+            if tinted[date] == nil, let mark = forecast.mark(on: date, calendar: calendar) { result[date] = mark }
         }
         return result
+    }
+
+    /// The fertile bar: solid in the running cycle, three dashes in a forecast one.
+    private func drawFertileBar(_ cg: CGContext, in rect: CGRect, dashed: Bool) {
+        cg.setFillColor((colors[.ovulation] ?? PDFDrawing.ink).cgColor)
+        let count = dashed ? 3 : 1
+        let gap: CGFloat = 2
+        let width = (rect.width - CGFloat(count - 1) * gap) / CGFloat(count)
+        for index in 0..<count {
+            let bar = CGRect(x: rect.minX + CGFloat(index) * (width + gap), y: rect.minY, width: width, height: rect.height)
+            cg.addPath(UIBezierPath(roundedRect: bar, cornerRadius: rect.height / 2).cgPath)
+            cg.fillPath()
+        }
     }
 
     // MARK: Page
@@ -288,7 +297,7 @@ struct CalendarPDFRenderer {
         let renderer = UIGraphicsPDFRenderer(bounds: page, format: PDFDrawing.format(title: "Calendar \(model.title)"))
         let tinted = tintedDays(month: month, today: today)
         let fertile = fertileDays(month: month)
-        let predicted = predictedDays(month: month, today: today)
+        let forecast = forecastDays(month: month, today: today)
         let alpha = lightTints ? Self.lightTintAlpha : Self.tintAlpha
         let todayStart = calendar.startOfDay(for: today)
 
@@ -342,6 +351,10 @@ struct CalendarPDFRenderer {
                     cg.setFillColor(tint.withAlphaComponent(alpha).cgColor)
                     cg.addPath(path.cgPath)
                     cg.fillPath()
+                } else if forecast[date] == .shift, let tint = colors[.menstrual] {
+                    cg.setFillColor(tint.withAlphaComponent(Self.shiftTintAlpha).cgColor)
+                    cg.addPath(path.cgPath)
+                    cg.fillPath()
                 }
                 cg.saveGState()
                 cg.setStrokeColor((isToday ? PDFDrawing.accent : PDFDrawing.line).cgColor)
@@ -350,7 +363,7 @@ struct CalendarPDFRenderer {
                 cg.strokePath()
                 cg.restoreGState()
 
-                if predicted.contains(date) {
+                if forecast[date] == .period {
                     cg.saveGState()
                     cg.setStrokeColor((colors[.menstrual] ?? PDFDrawing.accent).cgColor)
                     cg.setLineWidth(1)
@@ -380,10 +393,9 @@ struct CalendarPDFRenderer {
                     cg.fillPath()
                     markX += markWidth + 4
                 }
-                if fertile.contains(FertileWindow.dayKey(date, calendar: calendar)) {
-                    cg.setFillColor((colors[.ovulation] ?? color).cgColor)
-                    cg.addPath(UIBezierPath(roundedRect: CGRect(x: markX, y: frame.maxY - 7, width: markWidth, height: 3), cornerRadius: 1.5).cgPath)
-                    cg.fillPath()
+                let isFertile = fertile.contains(FertileWindow.dayKey(date, calendar: calendar))
+                if isFertile || forecast[date] == .fertile {
+                    drawFertileBar(cg, in: CGRect(x: markX, y: frame.maxY - 7, width: markWidth, height: 3), dashed: !isFertile)
                 }
             }
 
@@ -419,18 +431,18 @@ struct CalendarPDFRenderer {
             x += swatch + 4 + textWidth + 14
         }
 
-        let items: [(String, (CGRect) -> Void)] = [
+        var items: [(String, (CGRect) -> Void)] = [
             ("Period", { rect in
                 cg.setFillColor((colors[.menstrual] ?? PDFDrawing.ink).cgColor)
                 cg.addPath(UIBezierPath(roundedRect: CGRect(x: rect.minX, y: rect.midY - 1.5, width: rect.width, height: 3), cornerRadius: 1.5).cgPath)
                 cg.fillPath()
             }),
             ("Fertile window", { rect in
-                cg.setFillColor((colors[.ovulation] ?? PDFDrawing.ink).cgColor)
-                cg.addPath(UIBezierPath(roundedRect: CGRect(x: rect.minX, y: rect.midY - 1.5, width: rect.width, height: 3), cornerRadius: 1.5).cgPath)
-                cg.fillPath()
-            }),
-            ("Predicted period", { rect in
+                drawFertileBar(cg, in: CGRect(x: rect.minX, y: rect.midY - 1.5, width: rect.width, height: 3), dashed: false)
+            })
+        ]
+        let forecastItems: [(String, (CGRect) -> Void)] = [
+            ("Period likely", { rect in
                 cg.saveGState()
                 cg.setStrokeColor((colors[.menstrual] ?? PDFDrawing.ink).cgColor)
                 cg.setLineWidth(1)
@@ -439,15 +451,24 @@ struct CalendarPDFRenderer {
                 cg.strokePath()
                 cg.restoreGState()
             }),
-            ("Today", { rect in
+            ("Could shift to", { rect in
+                cg.setFillColor((colors[.menstrual] ?? PDFDrawing.ink).withAlphaComponent(2 * Self.shiftTintAlpha).cgColor)
+                cg.addPath(UIBezierPath(roundedRect: rect, cornerRadius: 3).cgPath)
+                cg.fillPath()
+            }),
+            ("Fertile, likely", { rect in
+                drawFertileBar(cg, in: CGRect(x: rect.minX, y: rect.midY - 1.5, width: rect.width, height: 3), dashed: true)
+            })
+        ]
+        if showsForecast { items += forecastItems }
+        items.append(("Today", { rect in
                 cg.saveGState()
                 cg.setStrokeColor(PDFDrawing.accent.cgColor)
                 cg.setLineWidth(1.5)
                 cg.addPath(UIBezierPath(roundedRect: rect.insetBy(dx: 0.75, dy: 0.75), cornerRadius: 3).cgPath)
                 cg.strokePath()
                 cg.restoreGState()
-            })
-        ]
+            }))
         for (name, draw) in items {
             let textWidth = NSAttributedString(string: name, attributes: PDFDrawing.attributes(font)).size().width
             let swatchWidth: CGFloat = 14

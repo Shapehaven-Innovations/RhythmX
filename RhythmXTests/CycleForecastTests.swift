@@ -148,4 +148,17 @@ final class CycleForecastTests: XCTestCase {
         XCTAssertLessThanOrEqual(offset(window.lowerBound), bandEnd, "the two overlap in this example")
         XCTAssertEqual(result.mark(on: window.lowerBound), .fertile)
     }
+
+    func testLinesForTheDayPanel() throws {
+        let result = try XCTUnwrap(forecast([27, 29, 28, 30, 28, 26], running: 28))
+        XCTAssertEqual(result.line(for: day(28)), "Period likely")
+        XCTAssertEqual(result.line(for: day(26)), "Period could start")
+        XCTAssertEqual(result.line(for: day(34)), "Period could run this late", "too late for a start")
+        XCTAssertEqual(result.line(for: day(37)), "Estimated fertile window. Could be earlier or later by about 5 days.",
+                       "the next period's 3 days and 2 more")
+        XCTAssertNil(result.line(for: day(50)))
+        XCTAssertNil(result.line(for: day(1)), "the past")
+        XCTAssertNil(result.note)
+        XCTAssertEqual(forecast([24, 28, 35], running: 28)?.note, "Your cycles vary, so later dates are hard to estimate.")
+    }
 }

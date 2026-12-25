@@ -66,16 +66,6 @@ final class CalendarMonthModelTests: XCTestCase {
         XCTAssertNil(CalendarPhaseLookup.phase(on: date(2026, 10, 10, c), events: events, calendar: c))
     }
 
-    func testPredictedPeriodWindow() {
-        let c = cal()
-        let start = date(2026, 10, 24, c)
-        XCTAssertTrue(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 24, c), start: start, length: 5, calendar: c))
-        XCTAssertTrue(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 28, c), start: start, length: 5, calendar: c))
-        XCTAssertFalse(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 29, c), start: start, length: 5, calendar: c))
-        XCTAssertFalse(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 23, c), start: start, length: 5, calendar: c))
-        XCTAssertFalse(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 24, c), start: nil, length: 5, calendar: c))
-    }
-
     // MARK: - Late period
 
     func testLateDayWithoutCarrierIsLuteal() {
@@ -89,18 +79,6 @@ final class CalendarMonthModelTests: XCTestCase {
                                                today: late, calendar: c), "a future day is not late yet")
         XCTAssertNil(CalendarPhaseLookup.phase(on: late, events: events, calendar: c),
                      "without today, no late fallback")
-    }
-
-    func testPredictedPeriodNotPaintedInThePast() {
-        let c = cal()
-        let start = date(2026, 10, 24, c)
-        let today = date(2026, 10, 26, c)
-        XCTAssertFalse(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 25, c), start: start, length: 5,
-                                                             today: today, calendar: c))
-        XCTAssertTrue(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 26, c), start: start, length: 5,
-                                                            today: today, calendar: c))
-        XCTAssertTrue(CalendarPhaseLookup.isPredictedPeriod(date(2026, 10, 28, c), start: start, length: 5,
-                                                            today: today, calendar: c))
     }
 
     // MARK: - Finished cycles

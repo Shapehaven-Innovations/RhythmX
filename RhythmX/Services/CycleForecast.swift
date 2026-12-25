@@ -74,6 +74,27 @@ struct CycleForecast: Equatable {
         return nil
     }
 
+    /// The day panel's line for `date`.
+    func line(for date: Date, calendar: Calendar = .current) -> String? {
+        switch mark(on: date, calendar: calendar) {
+        case .period: return "Period likely"
+        case .shift:
+            let day = calendar.startOfDay(for: date)
+            let isBefore = periods.contains { period in
+                (-period.spread..<0).contains(calendar.dateComponents([.day], from: period.start, to: day).day ?? 0)
+            }
+            return isBefore ? "Period could start" : "Period could run this late"
+        case .fertile:
+            let day = calendar.startOfDay(for: date)
+            let days = periods.first { $0.fertile?.contains(day) == true }?.fertileSpread ?? 0
+            return "Estimated fertile window. Could be earlier or later by about \(days) days."
+        case nil: return nil
+        }
+    }
+
+    /// Shown under the month.
+    var note: String? { isTooVariable ? "Your cycles vary, so later dates are hard to estimate." : nil }
+
     private static func deviation(_ lengths: [Int]) -> Double {
         guard lengths.count >= CycleLength.enough else { return typicalDeviation }
         let mean = Double(lengths.reduce(0, +)) / Double(lengths.count)

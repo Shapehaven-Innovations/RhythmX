@@ -105,14 +105,4 @@ enum CalendarPhaseLookup {
         }
         return map
     }
-
-    /// True when `date` is one of the `length` predicted period days from `start`. With `today`, a day before
-    /// today is never predicted (the past is not painted).
-    static func isPredictedPeriod(_ date: Date, start: Date?, length: Int = 5, today: Date? = nil,
-                                  calendar: Calendar = .current) -> Bool {
-        guard let start else { return false }
-        if let today, calendar.startOfDay(for: date) < calendar.startOfDay(for: today) { return false }
-        let d = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: date)).day ?? -1
-        return d >= 0 && d < length
-    }
 }
