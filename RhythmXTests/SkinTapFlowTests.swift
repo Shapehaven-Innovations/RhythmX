@@ -30,12 +30,15 @@ final class SkinTapFlowTests: XCTestCase {
     }
 
     /// Hosts a fresh Add Tags sheet on Skin, on a day inside a cycle or (no cycle) on a day with no event.
-    private func showSheet(withCycle: Bool) {
+    private func showSheet(withCycle: Bool, loggedToday: String? = nil) {
         let settings = AppSettings()
         settings.trackingMode = .cycle
         let store = EventStore(preview: true)
         let start = Calendar.current.date(byAdding: .day, value: -5, to: Calendar.current.startOfDay(for: Date()))!
         store.events = withCycle ? CycleGenerator.events(startDate: start, cycleLength: 28) : []
+        if let loggedToday, let index = store.events.firstIndex(where: { Calendar.current.isDateInToday($0.date) }) {
+            store.events[index].tags = loggedToday
+        }
         let root = TagFormView(initialDate: Date(), initialCategory: .skin)
             .environmentObject(store).environmentObject(ArchivedDataStore())
             .environmentObject(settings).environmentObject(FertileStore()).environmentObject(HealthSync())
@@ -163,6 +166,19 @@ final class SkinTapFlowTests: XCTestCase {
         XCTAssertEqual(isEnabled("Add 1 Tag"), true)
         try tap("Irritated")
         XCTAssertEqual(isEnabled("Add Tags"), false, "deselecting the last type empties the tray")
+    }
+
+    /// Neither is a region of the map, so the chips carry the mark. Picking one again is still allowed.
+    func testWholeFaceAndOtherSayTheyAreLogged() throws {
+        showSheet(withCycle: true, loggedToday: "Skin:Other/Dry, Skin:Face/Acne")
+        for label in ["Whole face", "Other"] {
+            let chip = try XCTUnwrap(find(label), label)
+            XCTAssertEqual(chip.accessibilityHint, "Already logged today. Adding replaces it.", label)
+            XCTAssertTrue(chip.accessibilityActivate(), label)
+            settle()
+        }
+        try tap("Irritated")
+        XCTAssertEqual(isEnabled("Add 1 Tag"), true)
     }
 
     func testSetSkinKeepsOneEntryPerAreaInPlace() {

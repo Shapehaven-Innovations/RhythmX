@@ -11,6 +11,8 @@ struct PhaseCalendarView: View {
     @Binding var selectedDate: Date?
     let forecast: CycleForecast?
     @State private var month: CalendarMonthModel
+    /// The picked day as `followTimeZone` rewrote it. That is the same day, so it does not change the month on screen.
+    @State private var movedDate: Date?
 
     init(selectedDate: Binding<Date?>, forecast: CycleForecast?, month: Date = Date()) {
         _selectedDate = selectedDate
@@ -68,7 +70,9 @@ struct PhaseCalendarView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in followTimeZone() }
         // A day chosen elsewhere (after a purchase) brings its month up.
         .onChange(of: selectedDate) { _, date in
-            guard let date, !month.cells.contains(where: { $0.map { Calendar.current.isDate($0.date, inSameDayAs: date) } ?? false }) else { return }
+            let isMove = date != nil && date == movedDate
+            movedDate = nil
+            guard !isMove, let date, !month.cells.contains(where: { $0.map { Calendar.current.isDate($0.date, inSameDayAs: date) } ?? false }) else { return }
             month = CalendarMonthModel(containing: date)
         }
     }
@@ -79,6 +83,8 @@ struct PhaseCalendarView: View {
         guard now.timeZone != month.calendar.timeZone else { return }
         let selected = selectedDate.map { month.day($0, in: now) }
         month = month.moved(to: now)
+        guard selected != selectedDate else { return }
+        movedDate = selected
         selectedDate = selected
     }
 

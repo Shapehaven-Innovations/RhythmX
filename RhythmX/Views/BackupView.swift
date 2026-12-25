@@ -67,6 +67,8 @@ final class BackupViewModel: ObservableObject {
     private let isAuthorized: () async -> Bool
     /// Asks iOS when it has not been asked yet; tests pass a fake.
     private let requestAccess: () async -> Bool
+    /// Schedules every kind of reminder from the current data and settings; tests pass a fake.
+    private let reschedule: @MainActor (EventStore, ArchivedDataStore, AppSettings, NoteStore) -> Void
 
     init(
         events: EventStore,
@@ -84,7 +86,8 @@ final class BackupViewModel: ObservableObject {
             await withCheckedContinuation { done in
                 NotificationScheduler.requestPermissionIfNeeded { done.resume(returning: $0) }
             }
-        }
+        },
+        reschedule: @escaping @MainActor (EventStore, ArchivedDataStore, AppSettings, NoteStore) -> Void = BackupViewModel.rescheduleEverything
     ) {
         self.events = events
         self.archived = archived
@@ -98,6 +101,7 @@ final class BackupViewModel: ObservableObject {
         self.now = now
         self.isAuthorized = isAuthorized
         self.requestAccess = requestAccess
+        self.reschedule = reschedule
         self.lastBackupDate = defaults.object(forKey: Self.lastBackupDateKey) as? Date
     }
 
@@ -213,7 +217,7 @@ final class BackupViewModel: ObservableObject {
         // Store saves reload widgets (AppGroup.reloadWidgets) on their own.
         let result = BackupService.restore(payload, mode: mode, events: events, archived: archived, settings: settings, notes: notes)
         events.reloadCalendarIcons()
-        rescheduleNotifications()
+        reschedule(events, archived, settings, notes)
         return result
     }
 
@@ -273,21 +277,31 @@ final class BackupViewModel: ObservableObject {
         return turnedOff
     }
 
-    /// After a restore: true when notes brought reminders that iOS will not deliver. Asks only when there are some.
-    func noteRemindersAreBlocked() async -> Bool {
-        guard !NotificationScheduler.noteRequests(notes: notes.notes, now: now()).isEmpty else { return false }
-        guard await requestAccess() else { return true }
-        NotificationScheduler.scheduleNoteReminders(notes: notes.notes)
-        return false
+    /// True when the restore left reminders, other than Daily insights, that iOS has to allow. A Merge brings notes
+    /// but no switches, so only Replace looks at those. Menopause has no period or fertile window reminders.
+    private func broughtReminders(_ mode: RestoreMode) -> Bool {
+        if !NotificationScheduler.noteRequests(notes: notes.notes, now: now()).isEmpty { return true }
+        guard mode == .replace else { return false }
+        if settings.weeklyCheckIn?.isOn == true { return true }
+        guard settings.trackingMode != .menopause else { return false }
+        return (settings.notificationsEnabled && (settings.notifyDayBefore || settings.notifyDayOf))
+            || settings.fertileStartOn || settings.fertileOvulationOn
     }
 
-    /// Both checks after a restore. The reminders go first: they may ask iOS, and a yes keeps Daily insights on.
-    func checkNotificationsAfterRestore() async -> (insightsOff: Bool, remindersOff: Bool) {
-        let remindersOff = await noteRemindersAreBlocked()
-        return (await confirmNotificationAccess(), remindersOff)
+    /// After a restore: asks iOS when something needs it and it was never asked. What was scheduled before the
+    /// answer may not have been kept, so a yes schedules everything again. `remindersOff` is true when reminders are
+    /// on that iOS will not deliver. The question comes before the Daily insights check, so a yes keeps those on.
+    func checkNotificationsAfterRestore(_ mode: RestoreMode) async -> (insightsOff: Bool, remindersOff: Bool) {
+        let hasReminders = broughtReminders(mode)
+        var allowed = true
+        if hasReminders || (mode == .replace && settings.dailyInsightsOn) {
+            allowed = await requestAccess()
+            if allowed { reschedule(events, archived, settings, notes) }
+        }
+        return (await confirmNotificationAccess(), hasReminders && !allowed)
     }
 
-    static let noteRemindersOffNote = "Your notes have reminders, but notifications are off for RhythmX. You can allow them in iPhone Settings."
+    static let remindersOffNote = "Some reminders are on, but notifications are off for RhythmX. You can allow them in iPhone Settings."
 
     /// A Merge never touches settings, so on a first run nobody has picked the mode yet: the restore screen asks
     /// before onboarding ends. Replace brings the mode from the file, and with nothing added onboarding goes on.
@@ -325,11 +339,12 @@ final class BackupViewModel: ObservableObject {
         return text
     }
 
-    /// Same scheduling path SettingsView uses for cycle reminders, plus the weekly review (its text follows
-    /// Lock Screen privacy, which a Replace restore may have changed).
-    private func rescheduleNotifications() {
-        NotificationScheduler.scheduleCheckIns(weekly: settings.weeklyCheckIn)
+    /// Every kind of reminder, from what the restore left on this phone. The weekly review is included because its
+    /// text follows Lock Screen privacy, which a Replace restore may have changed.
+    static func rescheduleEverything(events: EventStore, archived: ArchivedDataStore, settings: AppSettings, notes: NoteStore) {
+        NotificationScheduler.rescheduleAll(events: events.events, overrides: FertileWindow.loadOverrides(), settings: settings)
         NotificationScheduler.updateCycleReminders(events: events, archived: archived, settings: settings)
+        NotificationScheduler.scheduleNoteReminders(notes: notes.notes)
     }
 
     // MARK: Messages
@@ -908,10 +923,10 @@ struct RestoreView: View {
         stage = .done(BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: false))
         Task {
             // A restored Daily insights switch that iOS cannot fire goes back off, and the message says so.
-            let (insightsOff, remindersOff) = await model.checkNotificationsAfterRestore()
+            let (insightsOff, remindersOff) = await model.checkNotificationsAfterRestore(mode)
             guard insightsOff || remindersOff else { return }
             let message = BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: insightsOff)
-            stage = .done(remindersOff ? "\(message) \(BackupViewModel.noteRemindersOffNote)" : message)
+            stage = .done(remindersOff ? "\(message) \(BackupViewModel.remindersOffNote)" : message)
         }
     }
 }
