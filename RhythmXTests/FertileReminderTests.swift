@@ -56,8 +56,8 @@ final class FertileReminderTests: XCTestCase {
 
         XCTAssertEqual(mixed.window, clean.window)
         XCTAssertEqual(mixed.ovulation, clean.ovulation)
-        XCTAssertEqual(try XCTUnwrap(clean.window).lowerBound, day(2 + 8))
-        XCTAssertEqual(clean.ovulation, day(2 + 13))
+        XCTAssertEqual(try XCTUnwrap(clean.window).lowerBound, day(2 + 9))
+        XCTAssertEqual(clean.ovulation, day(2 + 15))
     }
 
     func testFertileRequestsRescheduledWhenEventsChange() throws {
@@ -71,10 +71,10 @@ final class FertileReminderTests: XCTestCase {
         XCTAssertEqual(Set(NotificationScheduler.fertileIdentifiers), [startID, ovulationID])
 
         // Different events give different fire dates.
-        XCTAssertEqual(try fireDate(before[0]), eight(10))
-        XCTAssertEqual(try fireDate(after[0]), eight(17))
-        XCTAssertEqual(try fireDate(before[1]), eight(15))
-        XCTAssertEqual(try fireDate(after[1]), eight(22))
+        XCTAssertEqual(try fireDate(before[0]), eight(11))
+        XCTAssertEqual(try fireDate(after[0]), eight(18))
+        XCTAssertEqual(try fireDate(before[1]), eight(17))
+        XCTAssertEqual(try fireDate(after[1]), eight(24))
     }
 
     func testFertileRequestsNeverInThePast() throws {
@@ -82,12 +82,12 @@ final class FertileReminderTests: XCTestCase {
         XCTAssertEqual(requests(events: cycle(startingIn: -60)), [])
 
         // Window opened yesterday, ovulation still ahead: only the ovulation reminder.
-        let partlyPast = requests(events: cycle(startingIn: -9))
+        let partlyPast = requests(events: cycle(startingIn: -10))
         XCTAssertEqual(partlyPast.map(\.identifier), [ovulationID])
         XCTAssertGreaterThan(try fireDate(partlyPast[0]), now)
 
         // Window opens today at 8:00, but it is already 9:00: the start reminder would be in the past.
-        let today = requests(events: cycle(startingIn: -8))
+        let today = requests(events: cycle(startingIn: -9))
         XCTAssertEqual(today.map(\.identifier), [ovulationID])
 
         // A nil window and nil ovulation schedule nothing.

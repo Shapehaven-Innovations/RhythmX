@@ -7,7 +7,7 @@ final class PlanningInsightsTests: XCTestCase {
     private let anchor = Calendar.current.date(from: DateComponents(year: 2024, month: 1, day: 1))!
     private func day(_ n: Int) -> Date { Calendar.current.date(byAdding: .day, value: n, to: anchor)! }
 
-    /// A generated 28-day cycle: ovulation phase on offsets 13...15, so the auto fertile window is 8...15.
+    /// A generated 28-day cycle: ovulation phase on offsets 14...16, so the auto fertile window is 9...16.
     private var cycle: [Event] { CycleGenerator.events(startDate: anchor, cycleLength: 28) }
 
     private func tagged(_ events: [Event], offset: Int, tags: String) -> [Event] {
@@ -24,26 +24,26 @@ final class PlanningInsightsTests: XCTestCase {
     func testFertileWindowFromEvents() {
         let insights = PlanningInsights.make(events: cycle, overrides: FertileOverrides(), today: day(10))
 
-        XCTAssertEqual(insights.fertileWindow, day(8)...day(15))
-        XCTAssertEqual(insights.likelyOvulation, day(13), "the first ovulation-phase day")
-        XCTAssertEqual(insights.daysToOvulation, 3)
+        XCTAssertEqual(insights.fertileWindow, day(9)...day(16))
+        XCTAssertEqual(insights.likelyOvulation, day(15), "the middle ovulation-phase day")
+        XCTAssertEqual(insights.daysToOvulation, 5)
         XCTAssertEqual(insights.fertilityLevel, .high)
         XCTAssertNil(insights.twoWeekWaitDay, "ovulation has not happened yet")
     }
 
     func testFertileWindowHonorsOverrides() {
-        let overrides = FertileOverrides(added: [FertileWindow.dayKey(day(7))], removed: [FertileWindow.dayKey(day(15))])
+        let overrides = FertileOverrides(added: [FertileWindow.dayKey(day(8))], removed: [FertileWindow.dayKey(day(16))])
         let insights = PlanningInsights.make(events: cycle, overrides: overrides, today: day(10))
 
-        XCTAssertEqual(insights.fertileWindow, day(7)...day(14))
+        XCTAssertEqual(insights.fertileWindow, day(8)...day(15))
     }
 
     func testMenopauseEventsNeverWidenTheWindow() {
         let stray = Event(id: "M", eventType: .ovulation, date: day(40), note: "", tags: "Menopause:Hot Flashes", mode: .menopause)
         let insights = PlanningInsights.make(events: cycle + [stray], overrides: FertileOverrides(), today: day(10))
 
-        XCTAssertEqual(insights.fertileWindow, day(8)...day(15))
-        XCTAssertEqual(insights.likelyOvulation, day(13))
+        XCTAssertEqual(insights.fertileWindow, day(9)...day(16))
+        XCTAssertEqual(insights.likelyOvulation, day(15))
     }
 
     func testDaysToOvulationNilWhenNoCycle() {
@@ -64,9 +64,9 @@ final class PlanningInsightsTests: XCTestCase {
             PlanningInsights.make(events: cycle, overrides: FertileOverrides(), today: day(offset)).fertilityLevel
         }
         XCTAssertEqual(level(on: 2), .low)
-        XCTAssertEqual(level(on: 5), .rising, "three days before the window opens")
+        XCTAssertEqual(level(on: 6), .rising, "three days before the window opens")
         XCTAssertEqual(level(on: 10), .high)
-        XCTAssertEqual(level(on: 13), .peak, "likely ovulation day")
+        XCTAssertEqual(level(on: 15), .peak, "likely ovulation day")
         XCTAssertEqual(level(on: 20), .low)
     }
 
@@ -97,19 +97,19 @@ final class PlanningInsightsTests: XCTestCase {
     // MARK: - Two-week wait and test results
 
     func testTwoWeekWaitDayCountsFromConfirmedOvulation() {
-        // No test result: the count runs from the likely ovulation day (offset 13).
+        // No test result: the count runs from the likely ovulation day (offset 15).
         let unconfirmed = PlanningInsights.make(events: cycle, overrides: FertileOverrides(), today: day(20))
-        XCTAssertEqual(unconfirmed.twoWeekWaitDay, 7)
+        XCTAssertEqual(unconfirmed.twoWeekWaitDay, 5)
         XCTAssertNil(unconfirmed.daysToOvulation, "no countdown once ovulation has passed")
 
-        // A peak test on offset 15 confirms ovulation there, so the wait counts from that day.
-        let events = tagged(cycle, offset: 15, tags: "Planning:Ovulation Test Peak")
+        // A peak test on offset 14 confirms ovulation there, so the wait counts from that day.
+        let events = tagged(cycle, offset: 14, tags: "Planning:Ovulation Test Peak")
         let confirmed = PlanningInsights.make(events: events, overrides: FertileOverrides(), today: day(20))
-        XCTAssertEqual(confirmed.twoWeekWaitDay, 5)
-        XCTAssertEqual(confirmed.testResults, [PlanningInsights.TestPoint(date: day(15), result: .peak)])
+        XCTAssertEqual(confirmed.twoWeekWaitDay, 6)
+        XCTAssertEqual(confirmed.testResults, [PlanningInsights.TestPoint(date: day(14), result: .peak)])
 
         // The wait is two weeks long.
-        XCTAssertEqual(PlanningInsights.make(events: events, overrides: FertileOverrides(), today: day(29)).twoWeekWaitDay, 14)
+        XCTAssertEqual(PlanningInsights.make(events: events, overrides: FertileOverrides(), today: day(28)).twoWeekWaitDay, 14)
         XCTAssertNil(PlanningInsights.make(events: events, overrides: FertileOverrides(), today: day(30)).twoWeekWaitDay)
     }
 

@@ -36,7 +36,7 @@ struct PlanningInsights: Equatable {
 
     /// First to last fertile day, from `FertileWindow` (auto days plus the user's manual changes).
     let fertileWindow: ClosedRange<Date>?
-    /// The first ovulation-phase day of the current cycle.
+    /// The estimated ovulation day of the current cycle: the middle day of its ovulation phase.
     let likelyOvulation: Date?
     /// Days from today to the likely ovulation day; nil without a cycle or once that day has passed.
     let daysToOvulation: Int?
@@ -74,7 +74,7 @@ struct PlanningInsights: Equatable {
 
         // The current cycle is the one whose start (first day of a run of menstrual days) is the latest
         // on or before today; before any cycle has started, it is the earliest. Likely ovulation is the
-        // first ovulation-phase day inside that cycle, never an older cycle's day.
+        // middle ovulation-phase day inside that cycle, never an older cycle's day.
         let menstrualDays = Set(cycleEvents.filter { $0.eventType == .menstrual }.map { calendar.startOfDay(for: $0.date) })
         let cycleStarts = menstrualDays.filter { day in
             guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { return true }
@@ -91,7 +91,8 @@ struct PlanningInsights: Equatable {
             if let nextStart, day >= nextStart { return false }
             return true
         }
-        let likely = inCurrentCycle.min() ?? ovulationDays.min()
+        let candidates = Set(inCurrentCycle.isEmpty ? ovulationDays : inCurrentCycle).sorted()
+        let likely = candidates.isEmpty ? nil : candidates[candidates.count / 2]
 
         let tests = cycleEvents
             .flatMap { event in

@@ -12,6 +12,9 @@ struct CycleHistory: Equatable {
         let length: Int
         /// What was logged in the cycle, oldest first.
         let entries: [Entry]
+        /// The days each phase was saved on. A cycle finished in an earlier version has another layout than
+        /// `CycleGenerator` gives today.
+        var phaseDays: [Event.EventType: ClosedRange<Int>] = [:]
 
         var id: Date { start }
     }
@@ -59,13 +62,22 @@ struct CycleHistory: Equatable {
             .filter { $0.date >= first && !$0.tags.isEmpty && seen.insert($0.id).inserted }
             .sorted { $0.date < $1.date }
             .map { (event: $0, day: calendar.startOfDay(for: $0.date)) }
+        let stored = cycleEvents.filter { $0.date >= first }.map { (type: $0.eventType, day: calendar.startOfDay(for: $0.date)) }
         return CycleHistory(cycles: finished.map { start, next in
             let entries = logged.filter { $0.day >= start && $0.day < next }.flatMap { item in
                 TagParser.split(item.event.tags).map {
                     Entry(raw: $0, day: days(start, item.day) + 1, phase: item.event.eventType, level: item.event.intensity(for: $0))
                 }
             }
-            return Cycle(start: start, length: days(start, next), entries: entries)
+            let length = days(start, next)
+            var phaseDays = stored.filter { $0.day >= start && $0.day < next }.reduce(into: [Event.EventType: ClosedRange<Int>]()) {
+                let day = days(start, $1.day) + 1
+                let range = $0[$1.type] ?? day...day
+                $0[$1.type] = min(range.lowerBound, day)...max(range.upperBound, day)
+            }
+            // Late days with nothing logged are not stored, but the cycle lasted that long.
+            if let luteal = phaseDays[.luteal] { phaseDays[.luteal] = luteal.lowerBound...max(luteal.upperBound, length) }
+            return Cycle(start: start, length: length, entries: entries, phaseDays: phaseDays)
         })
     }
 
@@ -139,7 +151,8 @@ struct CycleHistory: Equatable {
             let own = CycleGenerator.phaseRanges(cycleLength: cycle.length)
             var result = Set<Int>()
             for entry in cycle.entries where raws.contains(entry.raw) {
-                guard let from = own.first(where: { $0.0 == entry.phase })?.1,
+                guard let from = cycle.phaseDays[entry.phase].map({ ($0.lowerBound - 1)..<$0.upperBound })
+                        ?? own.first(where: { $0.0 == entry.phase })?.1,
                       let to = target.first(where: { $0.0 == entry.phase })?.1, !to.isEmpty else { continue }
                 let place = from.count > 1 ? Double(entry.day - 1 - from.lowerBound) / Double(from.count - 1) : 0
                 let offset = (min(max(place, 0), 1) * Double(to.count - 1)).rounded()

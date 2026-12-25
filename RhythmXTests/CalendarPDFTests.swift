@@ -113,7 +113,7 @@ final class CalendarPDFTests: XCTestCase {
         let days = r.tintedDays(month: october)
         XCTAssertNil(days[date(2026, 10, 1)], "a menopause day is never tinted by a cycle phase")
         XCTAssertEqual(days[date(2026, 10, 3)], .menstrual)
-        XCTAssertEqual(days[date(2026, 10, 16)], .ovulation)
+        XCTAssertEqual(days[date(2026, 10, 18)], .ovulation)
         XCTAssertFalse(r.fertileDays(month: october).contains(FertileWindow.dayKey(date(2026, 9, 26))),
                        "the fertile window comes from cycle ovulation days only")
     }

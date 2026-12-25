@@ -28,7 +28,7 @@ final class InsightDetailContentTests: XCTestCase {
 
     func testPlanningShowsTheFertileBandAndTheBirthControlLine() {
         let content = make(.cycleDay, mode: .planning, phase: .follicular, day: 6)
-        XCTAssertEqual(content.chart, .hormones(day: 6, length: 28, fertileBand: 9...16))
+        XCTAssertEqual(content.chart, .hormones(day: 6, length: 28, fertileBand: 10...17))
         XCTAssertTrue(content.showsFertilityLine)
     }
 

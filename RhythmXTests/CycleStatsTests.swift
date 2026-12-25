@@ -31,8 +31,8 @@ final class CycleStatsTests: XCTestCase {
 
     func testCurrentCycleMidOvulation() {
         let events = CycleGenerator.events(startDate: anchor, cycleLength: 28)
-        let s = vm(events: events).cycleStats(today: day(13))
-        XCTAssertEqual(s.currentCycleDay, 14)
+        let s = vm(events: events).cycleStats(today: day(15))
+        XCTAssertEqual(s.currentCycleDay, 16)
         XCTAssertEqual(s.currentPhase, .ovulation)
         XCTAssertEqual(s.averageCycleLength, 28)
         XCTAssertEqual(s.averagePeriodLength, 5)

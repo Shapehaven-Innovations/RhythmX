@@ -95,6 +95,15 @@ class EventStore: ObservableObject {
         // Also do NOT flip `shouldReloadAll` here; wait for "OK" in the alert.
     }
 
+    /// Puts a running cycle saved by an earlier version, or read from an older backup, in today's phase layout
+    /// (`CycleGenerator.rephased`). Saves only when a day changed.
+    func rephaseRunningCycle() {
+        let rephased = CycleGenerator.rephased(events)
+        guard zip(rephased, events).contains(where: { $0.eventType != $1.eventType }) else { return }
+        events = rephased
+        saveToUserDefaults()
+    }
+
     // MARK: - Restore
     /// Replaces every event in one assignment, then saves once.
     func replaceAll(_ newEvents: [Event]) {
@@ -389,6 +398,7 @@ class EventStore: ObservableObject {
             let decoded = try JSONDecoder().decode([Event].self, from: data)
             self.events = decoded
             lastSyncedData = data
+            rephaseRunningCycle()
         } catch {
             persistenceError = "Could not load your events. Your data may be corrupted."
         }

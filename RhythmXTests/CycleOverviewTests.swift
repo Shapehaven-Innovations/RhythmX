@@ -138,9 +138,9 @@ final class CycleOverviewTests: XCTestCase {
     func testTheWheelHasOneDayPerCycleDayWithAMoonForEachPhase() throws {
         let wheel = try overview([27, 29, 28, 28], day: 22).wheel
         XCTAssertEqual(wheel.count, 28)
-        XCTAssertEqual(wheel.filter { $0.mark == .moon }.map(\.day), [3, 10, 15], "the drawing")
+        XCTAssertEqual(wheel.filter { $0.mark == .moon }.map(\.day), [3, 10, 16], "the drawing")
         XCTAssertEqual(wheel.filter { $0.mark == .today }.map(\.day), [22])
-        XCTAssertEqual(wheel.filter { $0.mark == .hidden }.map(\.day), [2, 4, 9, 11, 14, 16, 21, 23])
+        XCTAssertEqual(wheel.filter { $0.mark == .hidden }.map(\.day), [2, 4, 9, 11, 15, 17, 21, 23])
         XCTAssertEqual(wheel.filter(\.isAhead).map(\.day), Array(23...28))
     }
 
@@ -181,7 +181,7 @@ final class CycleOverviewTests: XCTestCase {
     func testComingUpIsSortedByDateWithHerUsualDaysThePeriodAndOvulation() throws {
         let rows = try overview([28, 28, 28, 28], day: 22, tags: moods(0..<4)).upcoming
         XCTAssertEqual(rows.map(\.title), ["Your usual Mood Swings days", "Period may start", "Ovulation may be near"])
-        XCTAssertEqual(rows.map(\.date), [day(1), day(7), day(20)])
+        XCTAssertEqual(rows.map(\.date), [day(1), day(7), day(22)])
         XCTAssertEqual(rows[0].detail, "4 of your last 4 cycles")
         XCTAssertEqual(rows[1].detail, "Like your last 4 cycles")
         XCTAssertEqual(rows[2].detail, "Estimate only")
@@ -214,7 +214,7 @@ final class CycleOverviewTests: XCTestCase {
     func testOvulationComesFromThisCycleWhileItIsAhead() throws {
         let rows = try overview([28, 28, 28], day: 6).upcoming
         XCTAssertEqual(rows.map(\.kind), [.ovulation, .period])
-        XCTAssertEqual(rows[0].date, day(8))
+        XCTAssertEqual(rows[0].date, day(10), "day 16 of 28")
     }
 
     func testALatePeriodIsSaidPlainlyWithNothingEstimatedAfterIt() throws {

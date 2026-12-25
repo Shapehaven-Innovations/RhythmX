@@ -50,6 +50,7 @@ enum BackupService {
         switch mode {
         case .merge:
             let counts = events.merge(payload.events)
+            events.rephaseRunningCycle()
             let blocksAdded = archived.merge(payload.archivedBlocks)
             return RestoreResult(eventsAdded: counts.added, blocksAdded: blocksAdded, eventsUpdated: counts.updated)
         case .replace:
@@ -58,6 +59,7 @@ enum BackupService {
             let newBlocks = payload.archivedBlocks
             let newSettings = payload.settings
             events.replaceAll(newEvents)
+            events.rephaseRunningCycle()
             archived.replaceAll(newBlocks)
             settings.apply(newSettings)
             return RestoreResult(eventsAdded: newEvents.count, blocksAdded: newBlocks.count)

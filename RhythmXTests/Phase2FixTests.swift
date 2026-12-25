@@ -214,15 +214,15 @@ final class Phase2FixTests: XCTestCase {
             + CycleGenerator.events(startDate: d(28), cycleLength: 28)
 
         let second = PlanningInsights.make(events: two, overrides: FertileOverrides(), today: d(30))
-        XCTAssertEqual(second.likelyOvulation, d(41), "the second cycle's first ovulation day, not the global earliest")
-        XCTAssertEqual(second.daysToOvulation, 11)
+        XCTAssertEqual(second.likelyOvulation, d(43), "the second cycle's ovulation day, not the global earliest")
+        XCTAssertEqual(second.daysToOvulation, 13)
 
         let first = PlanningInsights.make(events: two, overrides: FertileOverrides(), today: d(20))
-        XCTAssertEqual(first.likelyOvulation, d(13), "before the second cycle starts, the first cycle is current")
-        XCTAssertEqual(first.twoWeekWaitDay, 7)
+        XCTAssertEqual(first.likelyOvulation, d(15), "before the second cycle starts, the first cycle is current")
+        XCTAssertEqual(first.twoWeekWaitDay, 5)
 
         let early = PlanningInsights.make(events: two, overrides: FertileOverrides(), today: d(-3))
-        XCTAssertEqual(early.likelyOvulation, d(13), "before any cycle, the earliest cycle is the one ahead")
+        XCTAssertEqual(early.likelyOvulation, d(15), "before any cycle, the earliest cycle is the one ahead")
     }
 
     // MARK: - 8. A cold-launch notification tap is kept until the tab view appears

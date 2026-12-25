@@ -207,7 +207,7 @@ final class FlowInsightsTests: XCTestCase {
         ])
         let history = CycleHistory.make(events: made.events, archivedBlocks: made.blocks)
         // Day 28 of 40 is halfway through its luteal phase; day 24 of 24 is the last day. The running cycle is left out.
-        XCTAssertEqual(history.days(for: mood, inCycleOf: 28), [3, 17, 22, 28])
+        XCTAssertEqual(history.days(for: mood, inCycleOf: 28), [3, 17, 23, 28])
         XCTAssertEqual(history.days(for: mood, inCycleOf: 40).last, 40)
         XCTAssertEqual(history.days(for: EnergyHistory.fatigue, inCycleOf: 28), [])
     }

@@ -93,10 +93,12 @@ struct CycleOverview: Equatable {
 
     static func wheel(day today: Int, length: Int) -> [WheelDay] {
         let total = max(length, today)
-        let ranges = CycleGenerator.phaseRanges(cycleLength: total)
+        // The expected length places the phases; the days a period is late by are luteal.
+        let ranges = CycleGenerator.phaseRanges(cycleLength: length).map { ($0.0, $0.0 == .luteal ? $0.1.lowerBound..<max($0.1.lowerBound, total) : $0.1) }
         func phase(_ day: Int) -> Event.EventType { ranges.first { $0.1.contains(day - 1) }?.0 ?? .luteal }
-        // Today carries its own phase's moon.
-        let moons = Set(ranges.filter { $0.0 != phase(today) && !$0.1.isEmpty }.map { ($0.1.lowerBound + 1 + $0.1.upperBound + 1) / 2 })
+        // Today carries its own phase's moon. In a short cycle another moon can fall next to it: that one is left out.
+        let moons = Set(ranges.filter { $0.0 != phase(today) && !$0.1.isEmpty }.map { ($0.1.lowerBound + 1 + $0.1.upperBound + 1) / 2 }
+            .filter { abs($0 - today) > 1 })
         let covered = moons.union([today]).reduce(into: Set<Int>()) { $0.formUnion([$1 == 1 ? total : $1 - 1, $1, $1 == total ? 1 : $1 + 1]) }
         return (1...total).map { day in
             let mark: WheelDay.Mark = day == today ? .today : moons.contains(day) ? .moon : covered.contains(day) ? .hidden : .dot
@@ -140,7 +142,7 @@ struct CycleOverview: Equatable {
         func date(_ days: Int, after start: Date) -> Date? { calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: start)) }
 
         var rows: [Upcoming] = []
-        let ovulation = CycleGenerator.phaseRanges(cycleLength: length).first { $0.0 == .ovulation }?.1.lowerBound ?? 13
+        let ovulation = CycleGenerator.ovulationDay(cycleLength: length) - 1
         if let next = snapshot.nextPeriodDate {
             rows.append(Upcoming(kind: .period, title: "Period may start", detail: spreadLine(history: history, length: length),
                                  phase: .menstrual, date: calendar.startOfDay(for: next)))

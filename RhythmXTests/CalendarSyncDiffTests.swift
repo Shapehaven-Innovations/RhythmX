@@ -37,11 +37,11 @@ final class CalendarSyncDiffTests: XCTestCase {
                        "period days merge into one all-day run")
 
         only = none; only.fertileWindow = true
-        XCTAssertEqual(items(cycle, options: only).map(\.key), ["fertile-\(key(8))-\(key(15))"])
+        XCTAssertEqual(items(cycle, options: only).map(\.key), ["fertile-\(key(9))-\(key(16))"])
 
         only = none; only.phaseStarts = true
         XCTAssertEqual(items(cycle, options: only).map(\.key),
-                       ["phase-follicular-\(key(5))", "phase-ovulation-\(key(13))", "phase-luteal-\(key(16))"],
+                       ["phase-follicular-\(key(5))", "phase-ovulation-\(key(14))", "phase-luteal-\(key(17))"],
                        "the period start is already the period event, so only the other three phases")
 
         XCTAssertTrue(items(cycle, options: none).isEmpty)
@@ -63,8 +63,8 @@ final class CalendarSyncDiffTests: XCTestCase {
     func testFertileWindowHonorsOverrides() {
         var only = none
         only.fertileWindow = true
-        let overrides = FertileOverrides(added: [key(7)], removed: [key(15)])
-        XCTAssertEqual(items(cycle, options: only, overrides: overrides).map(\.key), ["fertile-\(key(7))-\(key(14))"])
+        let overrides = FertileOverrides(added: [key(8)], removed: [key(16)])
+        XCTAssertEqual(items(cycle, options: only, overrides: overrides).map(\.key), ["fertile-\(key(8))-\(key(15))"])
     }
 
     // MARK: - Titles
@@ -233,6 +233,6 @@ final class CalendarSyncDiffTests: XCTestCase {
         // Late days 28 and 29 have no carrier; day 30 holds tags.
         let events = cycle + [Event.lateCarrier(on: day(30), mode: .cycle)]
         let keys = items(events, options: only, today: 30).map(\.key)
-        XCTAssertEqual(keys.filter { $0.hasPrefix("phase-luteal") }, ["phase-luteal-\(key(16))"])
+        XCTAssertEqual(keys.filter { $0.hasPrefix("phase-luteal") }, ["phase-luteal-\(key(17))"])
     }
 }
