@@ -12,7 +12,7 @@ struct InsightsView: View {
     @State private var showReport = false
 
     /// The Insights section of Today: the per-mode charts and cards and the Doctor Report row. Today hosts it in
-    /// its own scroll view under an "Insights" heading; the mode switcher sits at the top of Today.
+    /// its own scroll view under an "Insights" heading; the mode is chosen in Settings.
     var body: some View {
         let vm = InsightsViewModel(
             events: myEvents.cycleEvents,

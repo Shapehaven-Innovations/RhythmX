@@ -74,4 +74,46 @@ final class RhythmXUITests: XCTestCase {
         tag.tap()
         XCTAssertTrue(app.staticTexts["Add Tags"].waitForExistence(timeout: 10), "Add Tags sheet did not open")
     }
+
+    /// First run: Skip and the swipe stop at the mode question, a pick opens the way, the pick survives a
+    /// relaunch, and Settings changes it.
+    func testTheModeIsPickedInOnboardingAndChangedInSettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-didFinishOnboarding", "NO"]
+        app.launch()
+        let skip = app.buttons["Skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 90))
+        skip.tap()
+
+        let question = app.staticTexts["What brings you here?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "Skip leads to the question")
+        XCTAssertFalse(app.buttons["Skip"].exists)
+        XCTAssertFalse(app.buttons["Continue"].isEnabled)
+        question.swipeLeft()
+        XCTAssertFalse(app.staticTexts["When did your last period start?"].waitForExistence(timeout: 2))
+        XCTAssertTrue(question.exists)
+
+        modeRow("Planning", in: app).tap()
+        XCTAssertTrue(app.buttons["Continue"].isEnabled)
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["When did your last period start?"].waitForExistence(timeout: 10))
+        app.terminate()
+
+        app.launchArguments = ["-didFinishOnboarding", "YES"]
+        app.launch()
+        let settings = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 90))
+        settings.tap()
+        XCTAssertTrue(modeRow("Planning", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(modeRow("Planning", in: app).isSelected, "the pick survives a relaunch")
+        modeRow("Menopause", in: app).tap()
+        XCTAssertTrue(modeRow("Menopause", in: app).isSelected)
+        XCTAssertFalse(modeRow("Planning", in: app).isSelected)
+        modeRow("Cycle", in: app).tap()
+        XCTAssertTrue(modeRow("Cycle", in: app).isSelected)
+    }
+
+    private func modeRow(_ title: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title + ",")).firstMatch
+    }
 }

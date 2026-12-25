@@ -21,4 +21,13 @@ enum TrackingMode: String, Codable, CaseIterable, Identifiable {
         case .menopause: return "Menopause"
         }
     }
+
+    /// What the mode is for, under its title in onboarding and Settings.
+    var subtitle: String {
+        switch self {
+        case .cycle:     return "Periods, phases and how you feel"
+        case .planning:  return "Fertile window, tests and temperature"
+        case .menopause: return "Hot flashes, sleep and symptoms"
+        }
+    }
 }

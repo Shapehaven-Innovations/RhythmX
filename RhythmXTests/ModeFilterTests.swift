@@ -190,4 +190,15 @@ final class ModeFilterTests: XCTestCase {
         settings.applyLaunchMode()
         XCTAssertEqual(settings.trackingMode, .planning, "an unknown launch value changes nothing")
     }
+
+    func testChoosingAModeOutlivesAnOldFixedLaunchMode() {
+        let settings = AppSettings()
+        settings.defaultModeOnLaunch = "cycle"
+
+        settings.chooseMode(.planning)
+        settings.applyLaunchMode()
+
+        XCTAssertEqual(settings.trackingMode, .planning)
+        XCTAssertEqual(settings.defaultModeOnLaunch, "last")
+    }
 }

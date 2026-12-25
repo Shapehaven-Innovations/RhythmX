@@ -159,7 +159,7 @@
 		7F7E5AF500CD2D93E490F376 /* Phase2FixTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71BE527060E30C3C892EECB5 /* Phase2FixTests.swift */; };
 		813CB159DC166F6F244F761E /* MoonDisc.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDB7D4F92E97EE20C696E30C /* MoonDisc.swift */; };
 		8228B2532AA0D7DDEE9D08F8 /* LogTagIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAAA13EF383A895FAF01641E /* LogTagIntent.swift */; };
-		82FBEDA9F56563C1E45A2836 /* ModeSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E9B19BBFBFE60CEF252734C /* ModeSwitcher.swift */; };
+		82FBEDA9F56563C1E45A2836 /* TrackingModeOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E9B19BBFBFE60CEF252734C /* TrackingModeOptions.swift */; };
 		8308AAFAC6929C20643E6259 /* CalendarMonthModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1266E8AC105DFB74FF3A0B31 /* CalendarMonthModelTests.swift */; };
 		839DA539B81404B6B31E2391 /* TrackingMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D58158F309E67CFB5A79E153 /* TrackingMode.swift */; };
 		844EA1A5BF763472BDE0D56F /* MoonPhaseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 513722561C812AEF8A924CA8 /* MoonPhaseView.swift */; };
@@ -410,7 +410,7 @@
 		4C610311324947E6A079D057 /* InsightsViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InsightsViewModel.swift; sourceTree = "<group>"; };
 		4C8E2F5A0B3D6179C2E4F608 /* LogPeriodScreenshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LogPeriodScreenshotTests.swift; sourceTree = "<group>"; };
 		4E359487DB19CE617C55B143 /* LegacySnapshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LegacySnapshotTests.swift; sourceTree = "<group>"; };
-		4E9B19BBFBFE60CEF252734C /* ModeSwitcher.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ModeSwitcher.swift; sourceTree = "<group>"; };
+		4E9B19BBFBFE60CEF252734C /* TrackingModeOptions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrackingModeOptions.swift; sourceTree = "<group>"; };
 		4F2B440A7AF6CE50C40D5829 /* FertileReminderTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FertileReminderTests.swift; sourceTree = "<group>"; };
 		513722561C812AEF8A924CA8 /* MoonPhaseView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MoonPhaseView.swift; path = Components/MoonPhaseView.swift; sourceTree = "<group>"; };
 		5239C7638CE1EF4BA1314818 /* BackupView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackupView.swift; sourceTree = "<group>"; };
@@ -935,7 +935,7 @@
 				0BBB374DF18272CE381029A6 /* PastCycleCard.swift */,
 				8D2F3B0C5E6071829304B5C6 /* LogPeriodSheet.swift */,
 				5239C7638CE1EF4BA1314818 /* BackupView.swift */,
-				4E9B19BBFBFE60CEF252734C /* ModeSwitcher.swift */,
+				4E9B19BBFBFE60CEF252734C /* TrackingModeOptions.swift */,
 				D59C233A2F415D16F883D4A7 /* PlanningInsightsView.swift */,
 				6F84F6DD2E4531FD1BA3FD7B /* MenopauseInsightsView.swift */,
 				2F4543341B7C55825FB52C47 /* NotificationsSettingsView.swift */,
@@ -1353,7 +1353,7 @@
 				E80AABFCE27CB1D067FC028C /* SafetyCopies.swift in Sources */,
 				C39D8D1A5C4CFCDC917C7207 /* PlanningInsights.swift in Sources */,
 				F4356148B949DF9EB74CB6FC /* MenopauseInsights.swift in Sources */,
-				82FBEDA9F56563C1E45A2836 /* ModeSwitcher.swift in Sources */,
+				82FBEDA9F56563C1E45A2836 /* TrackingModeOptions.swift in Sources */,
 				BBEF39C7877DB84055CB6980 /* PlanningInsightsView.swift in Sources */,
 				4A9233595DFA883D89AE0C43 /* MenopauseInsightsView.swift in Sources */,
 				3F51B44A2790C814C379FBF0 /* NotificationsSettingsView.swift in Sources */,

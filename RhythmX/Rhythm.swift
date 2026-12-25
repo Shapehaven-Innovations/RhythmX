@@ -26,7 +26,7 @@ struct AppEntry: App {
     init() {
         LegacySnapshot.writeIfNeeded()   // raw pre-migration copy, before any store loads or migration runs
         AppGroup.migrateIfNeeded()
-        // Settings > "Default mode on launch": a fixed mode replaces the remembered one before any view
+        // A fixed launch mode stored by an older version (its control is gone from Settings) replaces the remembered one before any view
         // reads it. AppSettings is UserDefaults-backed, so this instance and the @StateObject agree.
         // The rule itself is covered by ModeFilterTests.testLaunchModeLastKeepsStoredMode and testLaunchModeFixedOverrides.
         AppSettings().applyLaunchMode()

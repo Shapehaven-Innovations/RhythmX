@@ -26,6 +26,7 @@ struct SettingsView: View {
                 VStack(spacing: DS.Spacing.md) {
                     privacyCard
                     plusCard
+                    trackingCard
                     appearanceCard
                     greetingCard
                     notificationsCard
@@ -102,6 +103,20 @@ struct SettingsView: View {
                 )
         )
         .shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: 2)
+    }
+
+    // MARK: - What you track
+    /// The mode, first picked in onboarding. Reminders, widgets and Today follow it (StartTabView).
+    private var trackingCard: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+            Text("What you track").font(DS.Font.sectionHeader).foregroundColor(DS.Color.primaryText)
+                .accessibilityAddTraits(.isHeader)
+            TrackingModeOptions(selection: appSettings.trackingMode, style: .rows, onSelect: appSettings.chooseMode)
+            Text("Your history stays when you switch.")
+                .font(DS.Font.caption).foregroundColor(DS.Color.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .cardStyle()
     }
 
     // MARK: - Greeting

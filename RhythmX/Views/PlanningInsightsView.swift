@@ -1,6 +1,6 @@
 //  PlanningInsightsView.swift
 //  Insights content for Planning mode: fertile window, likely ovulation, two-week wait,
-//  and ovulation test results. Basal temperature has its own card on Today (BasalTempCard). The cards sit under the mode switcher in InsightsView.
+//  and ovulation test results. Basal temperature has its own card on Today (BasalTempCard). The cards sit in InsightsView.
 
 import SwiftUI
 import Charts

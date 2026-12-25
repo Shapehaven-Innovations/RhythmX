@@ -95,6 +95,13 @@ final class AppSettings: ObservableObject {
         set { trackingModeRaw = newValue.rawValue }
     }
 
+    /// The person's own choice, in onboarding or Settings. A fixed launch mode stored by an older version has no
+    /// control any more, so it is cleared here; otherwise it would undo the choice at the next launch.
+    func chooseMode(_ mode: TrackingMode) {
+        defaultModeOnLaunch = "last"
+        trackingMode = mode
+    }
+
     /// Called at launch. A fixed default mode replaces the remembered one; "last" and unknown values change nothing.
     /// When the mode does change, the widgets reload so the Quick Log chips follow it.
     func applyLaunchMode() {

@@ -126,10 +126,11 @@ struct OnboardingWelcomePage: View {
 // MARK: - 2. Mode
 
 struct OnboardingModePage: View {
-    @Binding var mode: TrackingMode
+    /// Nil until one is picked: nothing is preselected on the first run.
+    let selection: TrackingMode?
     var titleFocused: AccessibilityFocusState<Bool>.Binding
+    let onSelect: (TrackingMode) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         PageScroll {
@@ -139,72 +140,12 @@ struct OnboardingModePage: View {
             }
             OnboardingTitle(page: .mode, titleFocused: titleFocused)
                 .padding(.top, DS.Spacing.md)
-            VStack(spacing: 10) {
-                option(.cycle, subtitle: "Periods, phases and how you feel")
-                option(.planning, subtitle: "Fertile window, tests and temperature")
-                option(.menopause, subtitle: "Hot flashes, sleep and symptoms")
-            }
-            .padding(.top, DS.Spacing.md)
+            TrackingModeOptions(selection: selection, style: .cards, onSelect: onSelect)
+                .padding(.top, DS.Spacing.md)
             Text(OnboardingPage.mode.body ?? "")
                 .font(.footnote)
                 .foregroundColor(DS.Color.secondaryText)
                 .padding(.top, 10)
-        }
-    }
-
-    private func option(_ candidate: TrackingMode, subtitle: String) -> some View {
-        let selected = candidate == mode
-        return Button {
-            if reduceMotion { mode = candidate } else { withAnimation(.spring(duration: 0.3)) { mode = candidate } }
-        } label: {
-            HStack(spacing: 14) {
-                icon(candidate)
-                    .frame(width: 46, height: 46)
-                    .background(Circle().fill(DS.Color.accent.opacity(0.12)))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(candidate.title).font(.headline).foregroundColor(DS.Color.primaryText)
-                    Text(subtitle).font(.subheadline).foregroundColor(DS.Color.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                ZStack {
-                    Circle().strokeBorder(DS.Color.separator, lineWidth: 1.8).opacity(selected ? 0 : 1)
-                    if selected {
-                        Circle().fill(DS.Color.accent)
-                        Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundColor(DS.Color.onAccent)
-                    }
-                }
-                .frame(width: 26, height: 26)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .background(CardSurface(cornerRadius: 26))
-            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(DS.Color.accent, lineWidth: selected ? 2 : 0))
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-    }
-
-    @ViewBuilder
-    private func icon(_ mode: TrackingMode) -> some View {
-        switch mode {
-        case .cycle:
-            ZStack {
-                ForEach(Array(Event.EventType.allCases.enumerated()), id: \.offset) { i, phase in
-                    Circle()
-                        .trim(from: Double(i) / 4 + 0.02, to: Double(i + 1) / 4 - 0.02)
-                        .stroke(phase.defaultPhaseColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
-            }
-            .frame(width: 26, height: 26)
-        case .planning:
-            Image(systemName: "testtube.2").font(.title3).foregroundColor(DS.Color.accent)
-        case .menopause:
-            Image(systemName: "flame").font(.title3).foregroundColor(DS.Color.accent)
         }
     }
 }
