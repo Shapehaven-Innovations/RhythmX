@@ -11,9 +11,29 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertEqual(OnboardingPage.phases.previous, .lastPeriod)
     }
 
-    func testEveryPageBeforeTheLastCanBeSkippedAndTheLastFinishes() {
-        for page in OnboardingPage.allCases.dropLast() { XCTAssertTrue(page.showsSkip, "\(page)") }
-        XCTAssertFalse(OnboardingPage.makeItYours.showsSkip)
+    func testSkipNeverPassesTheIntentionOnTheFirstRun() {
+        XCTAssertEqual(OnboardingPage.allCases.filter { $0.showsSkip(replay: false) }, [.welcome, .lastPeriod, .phases])
+        XCTAssertEqual(OnboardingPage.welcome.skipTarget(replay: false), .mode)
+        XCTAssertNil(OnboardingPage.lastPeriod.skipTarget(replay: false))
+        XCTAssertNil(OnboardingPage.phases.skipTarget(replay: false))
+    }
+
+    func testReplaySkipClosesFromEveryPageButTheLast() {
+        XCTAssertEqual(OnboardingPage.allCases.filter { $0.showsSkip(replay: true) }, [.welcome, .mode, .lastPeriod, .phases])
+        for page in OnboardingPage.allCases { XCTAssertNil(page.skipTarget(replay: true), "\(page)") }
+    }
+
+    func testOnlyTheIntentionPageWaitsForAChoice() {
+        XCTAssertEqual(OnboardingPage.allCases.filter { !$0.canContinue(modeChosen: false) }, [.mode])
+        XCTAssertTrue(OnboardingPage.mode.canContinue(modeChosen: true))
+    }
+
+    func testTheIntentionPagePointsToSettings() {
+        XCTAssertEqual(OnboardingPage.mode.title, "What brings you here?")
+        XCTAssertEqual(OnboardingPage.mode.body, "Pick one. You can change it any time in Settings.")
+    }
+
+    func testPrimaryButtonTitles() {
         XCTAssertEqual(OnboardingPage.makeItYours.primaryTitle, "Start Tracking")
         XCTAssertEqual(OnboardingPage.mode.primaryTitle, "Continue")
     }

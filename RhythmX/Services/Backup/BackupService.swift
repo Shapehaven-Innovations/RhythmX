@@ -126,9 +126,9 @@ extension AppSettings {
         fertileStartOn = settings.fertileStartOn
         fertileOvulationOn = settings.fertileOvulationOn
         if let mode = TrackingMode(rawValue: settings.trackingMode) { trackingMode = mode }
-        if settings.defaultModeOnLaunch == "last" || TrackingMode(rawValue: settings.defaultModeOnLaunch) != nil {
-            defaultModeOnLaunch = settings.defaultModeOnLaunch
-        }
+        // A fixed launch mode in an older file is not restored: its control is gone, and it would undo the
+        // restored mode at the next launch.
+        defaultModeOnLaunch = "last"
         weeklyCheckIn = settings.weeklyCheckIn
         // Tag reminders and the daily check-in in older files are never restored (Daily insights replaced
         // them). A file without Daily insights says nothing about it, so the device's setting stays.

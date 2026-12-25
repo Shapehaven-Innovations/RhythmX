@@ -1,5 +1,5 @@
 //  OnboardingView.swift
-//  Five short pages, every one skippable: the welcome on the dark moon screen (with Restore from a Backup),
+//  Five short pages, all but the mode question skippable: the welcome on the dark moon screen (with Restore from a Backup),
 //  what you track (sets the mode), an optional last period start, the four phases, and the greeting with a
 //  permissions primer. Nothing asks iOS for anything until the person taps, and nothing here removes or
 //  replaces existing entries (`OnboardingPeriodStart`). Settings > Replay welcome shows it again; finishing a
@@ -27,6 +27,8 @@ struct OnboardingView: View {
 
     @State private var page: OnboardingPage = .welcome
     @State private var forward = true
+    /// False on the first run until a mode is tapped; a replay starts with the current mode picked.
+    @State private var modeChosen: Bool
     @State private var periodDate = Date()
     @State private var periodChosen = false
     @State private var primer = OnboardingPrimer()
@@ -44,6 +46,7 @@ struct OnboardingView: View {
         self.initialPage = initialPage
         self.now = now
         _page = State(initialValue: initialPage)
+        _modeChosen = State(initialValue: isReplay)
     }
 
     var body: some View {
@@ -69,7 +72,7 @@ struct OnboardingView: View {
         .preferredColorScheme(dark ? .dark : nil)
         .gesture(DragGesture(minimumDistance: 30).onEnded { value in
             guard abs(value.translation.width) > abs(value.translation.height) else { return }
-            if value.translation.width < -60, let next = page.next(for: mode) { go(to: next) }
+            if value.translation.width < -60, page.canContinue(modeChosen: modeChosen), let next = page.next(for: mode) { go(to: next) }
             if value.translation.width > 60, let previous = page.previous(for: mode) { go(to: previous) }
         })
         .sensoryFeedback(.selection, trigger: page)
@@ -120,7 +123,10 @@ struct OnboardingView: View {
         case .welcome:
             OnboardingWelcomePage(animateIntro: initialPage == .welcome && now == nil, titleFocused: $titleFocused)
         case .mode:
-            OnboardingModePage(mode: $appSettings.trackingMode, titleFocused: $titleFocused)
+            OnboardingModePage(selection: modeChosen ? mode : nil, titleFocused: $titleFocused) {
+                appSettings.chooseMode($0)
+                modeChosen = true
+            }
         case .lastPeriod:
             OnboardingPeriodPage(date: $periodDate, chosen: $periodChosen,
                                  range: OnboardingPeriodStart.pickerRange(today: today),
@@ -176,16 +182,25 @@ struct OnboardingView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(page.accessibilityPosition(for: mode))
             Spacer()
-            if page.showsSkip {
-                Button("Skip") { finish() }
+            if page.showsSkip(replay: isReplay) {
+                Button("Skip") {
+                    if let target = page.skipTarget(replay: isReplay) { go(to: target) } else { finish() }
+                }
                     .font(.body.weight(.semibold))
                     .foregroundColor(DS.Color.accent)
                     .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityHint(isReplay ? "Closes the welcome" : "Starts RhythmX now; you can set things up later in Settings")
+                    .accessibilityHint(skipHint)
             }
         }
         .frame(minHeight: 44)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: page)
+    }
+
+    private var skipHint: String {
+        if isReplay { return "Closes the welcome" }
+        return page.skipTarget(replay: isReplay) == nil
+            ? "Starts RhythmX now; you can set things up later in Settings"
+            : "Goes to one question, then you can start"
     }
 
     // MARK: - Bottom
@@ -193,6 +208,8 @@ struct OnboardingView: View {
     private var bottomButtons: some View {
         VStack(spacing: DS.Spacing.sm) {
             OnboardingCapsuleButton(title: page.primaryTitle(replay: isReplay), style: .primary) { primaryTapped() }
+                .disabled(!page.canContinue(modeChosen: modeChosen))
+                .opacity(page.canContinue(modeChosen: modeChosen) ? 1 : 0.45)
             switch page {
             case .welcome where !isReplay:
                 OnboardingCapsuleButton(title: "Restore from a Backup", style: .onNight) { showImporter = true }

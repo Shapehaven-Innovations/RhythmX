@@ -82,7 +82,7 @@ struct ArchivedDataView: View {
     }
 }
 
-/// The Past Cycles filter: All, Cycle, Planning, Menopause, in the same pill style as the Insights mode switcher.
+/// The Past Cycles filter: All, Cycle, Planning, Menopause, as pills.
 private struct ArchiveModeFilterPill: View {
     @Binding var filter: TrackingMode?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

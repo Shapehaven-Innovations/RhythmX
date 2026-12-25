@@ -81,6 +81,34 @@ final class OnboardingInsightScreenshotTests: XCTestCase {
             .environmentObject(settings).environmentObject(PurchaseStore(listensForUpdates: false))
         try snap(large, style: .light, name: "onb-5--blush-light-ax2", folder: folder)
 
+        // The mode question unpicked at the largest text size, picked (a replay starts picked), and the Settings card.
+        func onboardingMode(replay: Bool) -> some View {
+            OnboardingView(isReplay: replay, initialPage: .mode, now: now)
+                .environmentObject(EventStore(preview: true)).environmentObject(ArchivedDataStore())
+                .environmentObject(settings).environmentObject(PurchaseStore(listensForUpdates: false))
+        }
+        try snap(onboardingMode(replay: true), style: .light, name: "onb-2-picked--blush-light", folder: folder)
+        try snap(onboardingMode(replay: false).environment(\.dynamicTypeSize, .accessibility5), style: .light,
+                 name: "onb-2--blush-light-ax5", folder: folder)
+        func settingsTab() -> some View {
+            SettingsView()
+                .environmentObject(settings).environmentObject(ArchivedDataStore())
+                .environmentObject(PurchaseStore(listensForUpdates: false)).environmentObject(EventStore(preview: true))
+                .environmentObject(FertileStore()).environmentObject(HealthSync()).environmentObject(CalendarSync())
+        }
+        for mode in TrackingMode.allCases {
+            settings.trackingMode = mode
+            try snap(settingsTab(), style: mode == .planning ? .dark : .light, name: "settings-\(mode.rawValue)", folder: folder)
+        }
+        settings.trackingMode = .cycle
+        try snap(settingsTab().environment(\.dynamicTypeSize, .accessibility2), style: .light, name: "settings-ax2", folder: folder)
+        for style in [TrackingModeOptions.Style.cards, .rows] {
+            let rows = ScrollView { TrackingModeOptions(selection: .menopause, style: style) { _ in }.padding(DS.Spacing.lg) }
+                .defaultScrollAnchor(.bottom)
+                .environment(\.dynamicTypeSize, .accessibility5)
+            try snap(rows, style: .light, name: "mode-\(style)-ax5", folder: folder)
+        }
+
         // The pull-up.
         func store(for mode: TrackingMode) -> EventStore {
             let events = EventStore(preview: true)

@@ -10,7 +10,7 @@ A private menstrual cycle tracker for iPhone. Log your cycle, tag how you feel, 
 
 ## Features
 
-- **Modes**: switch between Cycle, Planning and Menopause from the top of Today with one tap. Your history is shared across all three; only the presentation changes. Settings has a default mode on launch.
+- **Modes**: choose Cycle, Planning or Menopause when you start, and change it any time in Settings. Your history is shared across all three; only the presentation changes.
   - **Planning** shows the fertile window, the likely ovulation day, a basal temperature chart, ovulation test results and a two-week-wait countdown.
   - **Menopause** hides period predictions and shows weekly hot flash, night sweat, sleep and mood counts, and a count toward 12 months without a period.
 - **Insights**: a phase ring with today's moon, average cycle and period length, next-period estimate, and charts for phase timing, tags and cervical mucus.

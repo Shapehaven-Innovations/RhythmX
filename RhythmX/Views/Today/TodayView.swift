@@ -1,8 +1,8 @@
 //  TodayView.swift
 //  The first tab. The top is the home: date and the sky's moon, the greeting, this week, the breathing moon
 //  with the day's headline and main action, the phase line and "My daily insights". Below it, in the same
-//  scroll, everything the Insights tab had: the charts and cards per mode and the Doctor Report. The compact
-//  mode switcher sits under the week strip so the mode changes without scrolling.
+//  scroll, everything the Insights tab had: the charts and cards per mode and the Doctor Report. The mode
+//  is chosen in onboarding and in Settings.
 
 import SwiftUI
 
@@ -89,12 +89,6 @@ struct TodayView: View {
                         mode: mode)
                         .padding(.horizontal, DS.Spacing.sm)
                         .padding(.top, 10)
-
-                    // The mode is one tap away at the top of the page, not under Insights.
-                    ModeSwitcher(mode: $appSettings.trackingMode, compact: true)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, DS.Spacing.md)
-                        .padding(.top, DS.Spacing.sm)
 
                     TodayHeroView(hero: hero, mode: mode, snapshot: snapshot,
                                   menopauseDays: TodayMenopauseWeek.dailyCounts(events: myEvents.events, today: today),

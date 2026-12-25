@@ -16,8 +16,15 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     var next: OnboardingPage? { OnboardingPage(rawValue: rawValue + 1) }
     var previous: OnboardingPage? { OnboardingPage(rawValue: rawValue - 1) }
 
-    /// Skip ends the flow from any page; the last page's own button does the same.
-    var showsSkip: Bool { self != .makeItYours }
+    /// The last page's own button ends the flow. On the first run the mode page has no Skip: it waits for a pick.
+    func showsSkip(replay: Bool) -> Bool { self != .makeItYours && (replay || self != .mode) }
+
+    /// Where Skip goes; nil ends the flow. On the first run the welcome skips to the mode page, not past it.
+    func skipTarget(replay: Bool) -> OnboardingPage? { self == .welcome && !replay ? .mode : nil }
+
+    /// Continue and the forward swipe wait on the mode page until one is picked.
+    func canContinue(modeChosen: Bool) -> Bool { self != .mode || modeChosen }
+
     var showsBack: Bool { self != .welcome }
 
     var primaryTitle: String { primaryTitle(replay: false) }
@@ -55,7 +62,7 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .welcome:     return "Know your rhythm."
-        case .mode:        return "What are you tracking?"
+        case .mode:        return "What brings you here?"
         case .lastPeriod:  return "When did your last period start?"
         case .phases:      return "Four phases, four powers"
         case .makeItYours: return "Make it yours"
@@ -65,7 +72,7 @@ enum OnboardingPage: Int, CaseIterable, Identifiable {
     var body: String? {
         switch self {
         case .welcome:     return "Track your cycle, notice your patterns, and keep it all to yourself. No account, no cloud."
-        case .mode:        return "You can switch any time at the top of Today."
+        case .mode:        return "Pick one. You can change it any time in Settings."
         case .lastPeriod:  return "Optional. Predictions get better with each period you log."
         case .phases:      return "Log how a day feels from Today in two taps: the plus, then a tag."
         case .makeItYours: return "Nothing turns on until you tap. Back up to Files any time from Settings."

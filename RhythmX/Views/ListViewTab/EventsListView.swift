@@ -127,7 +127,7 @@ struct EventsListView: View {
 }
 
 // MARK: - Tags | Patterns pill
-/// Same pill style as ModeSwitcher on Insights, for the two Tags segments.
+/// A pill for the two Tags segments.
 private struct TagsSegmentPicker: View {
     @Binding var segment: TagsSegment
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
