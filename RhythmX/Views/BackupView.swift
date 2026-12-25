@@ -690,7 +690,10 @@ struct RestoreView: View {
             messageCard(title: "Restore finished", message: message)
             if asksForMode { modeQuestionCard }
             PrimaryButton(title: "Done", action: {
-                if asksForMode { didFinishOnboarding = true }
+                if asksForMode {
+                    didFinishOnboarding = true
+                    AppGroup.reloadWidgets()   // the Quick Log chips follow the mode just picked
+                }
                 dismiss()
             }, isDisabled: asksForMode && pickedMode == nil)
         }
