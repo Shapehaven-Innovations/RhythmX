@@ -262,6 +262,14 @@ final class BackupViewModel: ObservableObject {
         return turnedOff
     }
 
+    /// A Merge never touches settings, so on a first run nobody has picked the mode yet: the restore screen asks
+    /// before onboarding ends. Replace brings the mode from the file, and with nothing added onboarding goes on.
+    static func asksForMode(after mode: RestoreMode, result: RestoreResult, onboardingFinished: Bool) -> Bool {
+        mode == .merge && result.eventsAdded > 0 && !onboardingFinished
+    }
+
+    func chooseMode(_ mode: TrackingMode) { settings.chooseMode(mode) }
+
     /// The message after a restore.
     static func doneMessage(mode: RestoreMode, result: RestoreResult, dailyInsightsTurnedOff: Bool) -> String {
         func countText(_ count: Int, _ singular: String, _ plural: String) -> String {
@@ -601,7 +609,7 @@ struct RestoreView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// Set after a restore that brought events in, so onboarding cannot overwrite them.
+    /// Set after a restore that brought events in: there is nothing left to set up.
     @AppStorage("didFinishOnboarding") private var didFinishOnboarding = false
 
     private enum Stage: Equatable {
@@ -617,6 +625,9 @@ struct RestoreView: View {
     @State private var unlockError: String?
     @State private var confirmReplace = false
     @State private var restoreError: String?
+    /// The mode question under "Restore finished" (`BackupViewModel.asksForMode`), and its answer.
+    @State private var asksForMode = false
+    @State private var pickedMode: TrackingMode?
 
     var body: some View {
         NavigationStack {
@@ -648,6 +659,7 @@ struct RestoreView: View {
                 Text("Your cycles, entries and settings on this phone will be replaced with the ones in this file. A copy of your current data is kept on this phone for 30 days, so you can undo this from Backup.")
             }
         }
+        .interactiveDismissDisabled(asksForMode)
         .task { await load() }
     }
 
@@ -676,7 +688,11 @@ struct RestoreView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
         case .done(let message):
             messageCard(title: "Restore finished", message: message)
-            PrimaryButton(title: "Done") { dismiss() }
+            if asksForMode { modeQuestionCard }
+            PrimaryButton(title: "Done", action: {
+                if asksForMode { didFinishOnboarding = true }
+                dismiss()
+            }, isDisabled: asksForMode && pickedMode == nil)
         }
     }
 
@@ -688,6 +704,21 @@ struct RestoreView: View {
         }
         .cardStyle()
         .accessibilityElement(children: .combine)
+    }
+
+    private var modeQuestionCard: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text(OnboardingPage.mode.title).font(DS.Font.sectionHeader).foregroundColor(DS.Color.primaryText)
+                .accessibilityAddTraits(.isHeader)
+            TrackingModeOptions(selection: pickedMode, style: .rows) {
+                model.chooseMode($0)
+                pickedMode = $0
+            }
+            Text(OnboardingPage.mode.body ?? "")
+                .font(DS.Font.caption).foregroundColor(DS.Color.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .cardStyle()
     }
 
     // MARK: Locked
@@ -832,7 +863,9 @@ struct RestoreView: View {
             return
         }
         restoreError = nil
-        if result.eventsAdded > 0 { didFinishOnboarding = true }
+        asksForMode = BackupViewModel.asksForMode(after: mode, result: result, onboardingFinished: didFinishOnboarding)
+        // While the question is open, Done ends onboarding.
+        if result.eventsAdded > 0, !asksForMode { didFinishOnboarding = true }
         stage = .done(BackupViewModel.doneMessage(mode: mode, result: result, dailyInsightsTurnedOff: false))
         Task {
             // A restored Daily insights switch that iOS cannot fire goes back off, and the message says so.

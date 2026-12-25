@@ -146,6 +146,17 @@ final class BackupViewModelTests: XCTestCase {
         XCTAssertEqual(events.events.first { $0.id == "keep" }?.note, "in file")
     }
 
+    func testAMergeOnTheFirstRunAsksForTheMode() {
+        // Merge leaves the settings alone, so the mode is still the default nobody picked.
+        let added = RestoreResult(eventsAdded: 3, blocksAdded: 1)
+        XCTAssertTrue(BackupViewModel.asksForMode(after: .merge, result: added, onboardingFinished: false))
+        XCTAssertFalse(BackupViewModel.asksForMode(after: .merge, result: added, onboardingFinished: true))
+        XCTAssertFalse(BackupViewModel.asksForMode(after: .replace, result: added, onboardingFinished: false),
+                       "Replace restores the mode")
+        XCTAssertFalse(BackupViewModel.asksForMode(after: .merge, result: RestoreResult(eventsAdded: 0, blocksAdded: 0),
+                                                   onboardingFinished: false), "onboarding goes on and asks itself")
+    }
+
     func testLoadFileOfPlainTextThrowsNotABackup() throws {
         try FileManager.default.createDirectory(at: exportDirectory, withIntermediateDirectories: true)
         let url = exportDirectory.appendingPathComponent("notes.rhythmx")
