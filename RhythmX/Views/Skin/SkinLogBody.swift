@@ -202,6 +202,7 @@ struct SkinLogBody: View {
                         .frame(width: 10, height: 10)
                         .overlay(Circle().strokeBorder(DS.Color.cardBackground, lineWidth: 1.5))
                         .padding(.top, 3)
+                        .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
