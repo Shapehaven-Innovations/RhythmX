@@ -111,6 +111,8 @@ struct StartTabView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             refreshAuraPhase()
+            // She may have just allowed notifications in iPhone Settings, and reminders added before that are not kept.
+            rescheduleReminders()
             // Only the soonest are scheduled, so the next ones move up here.
             NotificationScheduler.scheduleNoteReminders(notes: noteStore.notes)
         }

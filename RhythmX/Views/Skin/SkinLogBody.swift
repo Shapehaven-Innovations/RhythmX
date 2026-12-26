@@ -70,7 +70,7 @@ struct SkinLogBody: View {
                 FlowLayout(spacing: DS.Spacing.sm) {
                     ForEach(SkinTag.Area.allCases) { option in
                         SheetChip(label: option.rawValue, isSelected: area == option) { animate { area = option } }
-                            .accessibilityHint(loggedAreas.contains(option) ? "Already logged today. Adding replaces it." : "")
+                            .accessibilityHint(loggedAreas.contains(option) ? Self.loggedHint : "")
                     }
                 }
             }
@@ -180,16 +180,33 @@ struct SkinLogBody: View {
 
             HStack(spacing: DS.Spacing.sm) {
                 if side == .face {
-                    SheetChip(label: "Whole face", isSelected: area == .face) { animate { area = .face } }
-                        .accessibilityHint("The whole face, not one area")
+                    offMapChip("Whole face", .face, hint: "The whole face, not one area")
                 }
-                SheetChip(label: SkinTag.Area.other.rawValue, isSelected: area == .other) { animate { area = .other } }
-                    .accessibilityHint("An area that is not on the map")
+                offMapChip(SkinTag.Area.other.rawValue, .other, hint: "An area that is not on the map")
             }
             .frame(maxWidth: .infinity)
 
             mapCard
         }
+    }
+
+    private static let loggedHint = "Already logged today. Adding replaces it."
+
+    /// An area the map cannot show. It carries the map's logged dot itself.
+    private func offMapChip(_ label: String, _ option: SkinTag.Area, hint: String) -> some View {
+        let isLogged = loggedAreas.contains(option)
+        return SheetChip(label: label, isSelected: area == option) { animate { area = option } }
+            .overlay(alignment: .topTrailing) {
+                if isLogged {
+                    Circle().fill(Self.loggedDot)
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().strokeBorder(DS.Color.cardBackground, lineWidth: 1.5))
+                        .padding(.top, 3)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .accessibilityHint(isLogged ? Self.loggedHint : hint)
     }
 
     /// The marker colour for "already logged today"; matches the map's logged dot.

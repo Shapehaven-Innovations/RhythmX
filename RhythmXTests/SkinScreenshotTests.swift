@@ -161,6 +161,9 @@ final class SkinScreenshotTests: XCTestCase {
 
         // Accessibility size, Blush light.
         settings.themeID = AppTheme.blush.id
+        let logged = SkinLogBody(selection: .constant(TagSelection()),
+                                 loggedToday: ["Skin:Face/Acne", "Skin:Other/Dry"].compactMap(SkinTag.parse))
+        try snap(env(ScrollView { logged }.themedPage()), style: .light, name: "skin-log-logged", folder: folder)
         let large = ScrollView {
             SkinPhaseGridView(events: events.events, archivedBlocks: archive.archivedBlocks, today: now, window: .all)
                 .padding(DS.Spacing.md)

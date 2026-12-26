@@ -6,8 +6,9 @@ final class BackupViewModelTests: XCTestCase {
     private let base = Date(timeIntervalSince1970: 1_760_000_000)
 
     /// Keys AppSettings writes; saved and restored around each test so real values survive.
-    private let groupSettingKeys = ["phaseColor1", "phaseColor2", "phaseColor3", "phaseColor4"]
-    private let standardSettingKeys = ["notificationsEnabled", "notifyDayBefore", "notifyDayOf"]
+    private let groupSettingKeys = ["phaseColor1", "phaseColor2", "phaseColor3", "phaseColor4", "dailyInsightsOn", "trackingMode"]
+    private let standardSettingKeys = ["notificationsEnabled", "notifyDayBefore", "notifyDayOf", "fertileStartOn",
+                                       "fertileOvulationOn", "weeklyCheckIn"]
     private var savedGroup: [String: Any] = [:]
     private var savedStandard: [String: Any] = [:]
 
@@ -54,7 +55,8 @@ final class BackupViewModelTests: XCTestCase {
     }
 
     private func makeModel(safetyDirectory chosen: URL?? = nil, isAuthorized: @escaping () async -> Bool = { false },
-                           requestAccess: @escaping () async -> Bool = { true }) -> BackupViewModel {
+                           requestAccess: @escaping () async -> Bool = { true },
+                           reschedule: @escaping @MainActor () -> Void = {}) -> BackupViewModel {
         BackupViewModel(
             events: events,
             archived: archived,
@@ -67,7 +69,8 @@ final class BackupViewModelTests: XCTestCase {
             iterations: 1_000,
             now: { [unowned self] in self.clock },
             isAuthorized: isAuthorized,
-            requestAccess: requestAccess
+            requestAccess: requestAccess,
+            reschedule: { _, _, _, _ in reschedule() }
         )
     }
 
@@ -437,29 +440,104 @@ final class BackupViewModelTests: XCTestCase {
             .hasPrefix("Your data now matches the file: 3 entries, 1 cycle and 2 notes."))
     }
 
-    func testRestoredRemindersAskForNotifications() async {
+    /// Every switch off, in Cycle mode, so a test turns on only what it checks.
+    private func turnRemindersOff() {
+        settings.trackingMode = .cycle
+        settings.notificationsEnabled = false
+        settings.notifyDayBefore = true
+        settings.notifyDayOf = true
+        settings.fertileStartOn = false
+        settings.fertileOvulationOn = false
+        settings.weeklyCheckIn = nil
+        settings.dailyInsightsOn = false
+    }
+
+    func testRestoredNoteRemindersAskForNotifications() async {
+        turnRemindersOff()
         var asked = 0
         let refuses: () async -> Bool = { asked += 1; return false }
         let ahead = base.addingTimeInterval(10 * 86_400)
         NoteStore(defaults: defaults).save(DayNote(on: ahead, text: "No reminder"))
-        var blocked = await makeModel(requestAccess: refuses).noteRemindersAreBlocked()
-        XCTAssertFalse(blocked)
+        var result = await makeModel(requestAccess: refuses).checkNotificationsAfterRestore(.merge)
+        XCTAssertFalse(result.remindersOff)
         XCTAssertEqual(asked, 0, "nothing to deliver, nothing to ask")
         NoteStore(defaults: defaults).save(DayNote(on: ahead, text: "Beach trip", remindsDayBefore: true))
-        blocked = await makeModel(requestAccess: refuses).noteRemindersAreBlocked()
-        XCTAssertTrue(blocked)
+        result = await makeModel(requestAccess: refuses).checkNotificationsAfterRestore(.merge)
+        XCTAssertTrue(result.remindersOff)
         XCTAssertEqual(asked, 1)
     }
 
     /// A new phone: allowing notifications for the restored reminders also keeps Daily insights on.
     func testAllowingRemindersKeepsDailyInsightsOn() async {
+        turnRemindersOff()
         var allowed = false
         settings.dailyInsightsOn = true
         NoteStore(defaults: defaults).save(DayNote(on: base.addingTimeInterval(10 * 86_400), text: "Trip", remindsDayBefore: true))
         let model = makeModel(isAuthorized: { allowed }, requestAccess: { allowed = true; return true })
-        let result = await model.checkNotificationsAfterRestore()
+        let result = await model.checkNotificationsAfterRestore(.replace)
         XCTAssertFalse(result.insightsOff)
         XCTAssertFalse(result.remindersOff)
         XCTAssertTrue(settings.dailyInsightsOn)
+    }
+
+    /// Reminders added before iOS allowed them are not kept, so all of them are scheduled again after the answer.
+    func testAllowingSchedulesEveryReminderAgain() async {
+        turnRemindersOff()
+        settings.notificationsEnabled = true
+        NoteStore(defaults: defaults).save(DayNote(on: base.addingTimeInterval(10 * 86_400), text: "Trip", remindsDayBefore: true))
+        var steps: [String] = []
+        let model = makeModel(isAuthorized: { true }, requestAccess: { steps.append("asked"); return true },
+                              reschedule: { steps.append("scheduled") })
+        _ = await model.checkNotificationsAfterRestore(.replace)
+        XCTAssertEqual(steps, ["asked", "scheduled"])
+    }
+
+    /// Replace brings the file's switches, so any of them asks, without a note that reminds.
+    func testReplaceAsksForEachReminderSwitch() async {
+        let switches: [(String, (AppSettings) -> Void)] = [
+            ("period", { $0.notificationsEnabled = true }),
+            ("fertile window", { $0.fertileStartOn = true }),
+            ("ovulation", { $0.fertileOvulationOn = true }),
+            ("weekly", { $0.weeklyCheckIn = CheckInSetting(isOn: true, hour: 18, minute: 0, weekdays: [1]) })
+        ]
+        for (name, turnOn) in switches {
+            turnRemindersOff()
+            turnOn(settings)
+            var asked = 0
+            let model = makeModel(requestAccess: { asked += 1; return false })
+            let merged = await model.checkNotificationsAfterRestore(.merge)
+            XCTAssertFalse(merged.remindersOff, name)
+            XCTAssertEqual(asked, 0, "\(name): a merge brings no switches")
+            let replaced = await model.checkNotificationsAfterRestore(.replace)
+            XCTAssertTrue(replaced.remindersOff, name)
+            XCTAssertEqual(asked, 1, name)
+        }
+    }
+
+    func testReplaceAsksForDailyInsightsAlone() async {
+        turnRemindersOff()
+        settings.dailyInsightsOn = true
+        var allowed = false
+        var result = await makeModel(isAuthorized: { allowed }, requestAccess: { allowed = true; return true })
+            .checkNotificationsAfterRestore(.replace)
+        XCTAssertFalse(result.insightsOff)
+        XCTAssertTrue(settings.dailyInsightsOn)
+        result = await makeModel(requestAccess: { false }).checkNotificationsAfterRestore(.replace)
+        XCTAssertTrue(result.insightsOff)
+        XCTAssertFalse(result.remindersOff, "the Daily insights message already says it")
+        XCTAssertFalse(settings.dailyInsightsOn)
+    }
+
+    func testReplaceDoesNotAskWhenNothingCanArrive() async {
+        turnRemindersOff()
+        var asked = 0
+        let model = makeModel(requestAccess: { asked += 1; return false })
+        _ = await model.checkNotificationsAfterRestore(.replace)
+        settings.trackingMode = .menopause
+        settings.notificationsEnabled = true
+        settings.fertileStartOn = true
+        let result = await model.checkNotificationsAfterRestore(.replace)
+        XCTAssertFalse(result.remindersOff, "Menopause has no period or fertile reminders")
+        XCTAssertEqual(asked, 0)
     }
 }
